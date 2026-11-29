@@ -214,6 +214,110 @@ fun AlarmasScreen(
                 )
             }
 
+            // 4. Tarjeta Personaje para mis alarmas
+            item {
+                val showCharacter by repository.showCharacterEnabled.collectAsState(initial = false)
+                val selectedChar by repository.selectedCharacter.collectAsState(initial = "el")
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFE3F2FD)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(imageVector = Icons.Default.Alarm, contentDescription = null, tint = BluePrimary, modifier = Modifier.size(24.dp))
+                            }
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = "PERSONAJE PARA MIS ALARMAS", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BluePrimary)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(text = "Elige qué personaje de AZU te acompañará", fontSize = 12.sp, color = Color.Gray)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Divider(color = Color(0xFFF4F6FA), thickness = 1.dp)
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Switch principal
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Mostrar personaje en mis alarmas", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BluePrimary)
+                            Switch(
+                                checked = showCharacter,
+                                onCheckedChange = { enabled ->
+                                    scope.launch {
+                                        repository.saveShowCharacterEnabled(enabled)
+                                    }
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = BluePrimary,
+                                    uncheckedThumbColor = Color.LightGray,
+                                    uncheckedTrackColor = Color(0xFFECEFF1)
+                                )
+                            )
+                        }
+
+                        // Opciones de personajes (si está activado) - Mostrar AZU - Él y AZU - Ella
+                        if (showCharacter) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                // AZU - Él
+                                val isElSelected = selectedChar == "el"
+                                CharacterOptionCard(
+                                    modifier = Modifier.weight(1f),
+                                    name = "AZU – Él",
+                                    imageRes = com.calendarioazulpixel.R.drawable.azu_mujer,
+                                    isSelected = isElSelected,
+                                    onClick = {
+                                        scope.launch {
+                                            repository.saveSelectedCharacter("el")
+                                        }
+                                    }
+                                )
+
+                                // AZU - Ella
+                                val isEllaSelected = selectedChar == "ella"
+                                CharacterOptionCard(
+                                    modifier = Modifier.weight(1f),
+                                    name = "AZU – Ella",
+                                    imageRes = com.calendarioazulpixel.R.drawable.azu_hombre,
+                                    isSelected = isEllaSelected,
+                                    onClick = {
+                                        scope.launch {
+                                            repository.saveSelectedCharacter("ella")
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Card(
@@ -240,6 +344,51 @@ fun AlarmasScreen(
                 }
                 Spacer(modifier = Modifier.height(16.dp))
             }
+        }
+    }
+}
+
+@Composable
+fun CharacterOptionCard(
+    modifier: Modifier = Modifier,
+    name: String,
+    imageRes: Int,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val bgColor = if (isSelected) Color(0xFFE5F2FC) else Color.White
+    val borderColor = if (isSelected) BluePrimary else Color(0xFFE0E0E0)
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .border(width = if (isSelected) 2.dp else 1.dp, color = borderColor, shape = RoundedCornerShape(12.dp))
+            .clickable { onClick() },
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = bgColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 4.dp else 0.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(id = imageRes),
+                contentDescription = name,
+                modifier = Modifier
+                    .size(90.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = name,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                color = if (isSelected) BluePrimary else Color.DarkGray
+            )
         }
     }
 }

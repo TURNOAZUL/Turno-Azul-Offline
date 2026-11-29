@@ -58,6 +58,21 @@ class AlarmRingService : Service() {
         }
         val stopRepeatPendingIntent = PendingIntent.getService(this, 2, stopRepeatIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+        // Full Screen Intent para abrir la pantalla personalizada automáticamente
+        val fullScreenIntent = Intent(this, com.calendarioazulpixel.ui.alarm.AlarmRingingActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra("ALARM_CATEGORY", category)
+            putExtra("SOUND_URI", soundUri)
+            putExtra("VIBRATE", vibrate)
+            putExtra("DURATION_MINUTES", durationMinutes)
+        }
+        val fullScreenPendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            fullScreenIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
         val notificationName = when (category) {
             "dia" -> "Alarma Turno Día"
             "noche" -> "Alarma Turno Noche"
@@ -70,6 +85,8 @@ class AlarmRingService : Service() {
             .setContentText("¡Es hora de tu turno!")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setFullScreenIntent(fullScreenPendingIntent, true)
+            .setContentIntent(fullScreenPendingIntent)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Apagar", stopPendingIntent)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Detener repetición", stopRepeatPendingIntent)
             .setOngoing(true)
@@ -83,6 +100,13 @@ class AlarmRingService : Service() {
             }
         } catch (e: Exception) {
             startForeground(1998, notification)
+        }
+
+        // Lanzar actividad de alarma sonando en pantalla completa directamente
+        try {
+            startActivity(fullScreenIntent)
+        } catch (e: Exception) {
+            Log.e("AlarmRingService", "Error lanzando AlarmRingingActivity directamente", e)
         }
 
         // Programar auto-stop por duración (si durationMinutes > 0)

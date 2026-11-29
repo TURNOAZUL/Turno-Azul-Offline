@@ -66,6 +66,9 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     // DataStore Preferences para guardar configuraciones localmente
     implementation("androidx.datastore:datastore-preferences:1.1.2")
+    // Coil para carga de GIFs animados
+    implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("io.coil-kt:coil-gif:2.7.0")
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

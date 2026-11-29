@@ -10,6 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,11 +36,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.calendarioazulpixel.data.local.PreferencesRepository
 import com.calendarioazulpixel.domain.model.AlarmConfig
-import com.calendarioazulpixel.ui.theme.BluePrimary
 import com.calendarioazulpixel.ui.theme.BluePrimary
 import com.calendarioazulpixel.util.AlarmSyncManager
 import kotlinx.coroutines.launch
@@ -76,6 +78,7 @@ fun ConfigurarAlarmaScreen(
     var showRepeatDialog by remember { mutableStateOf(false) }
     var showSnoozeIntervalDialog by remember { mutableStateOf(false) }
     var showSnoozeMaxDialog by remember { mutableStateOf(false) }
+    var showWheelTimePicker by remember { mutableStateOf(false) }
 
     val ringtoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -90,17 +93,6 @@ fun ConfigurarAlarmaScreen(
             }
         }
     }
-
-    val timePickerDialog = android.app.TimePickerDialog(
-        context,
-        { _, h, m ->
-            hour = h
-            minute = m
-        },
-        hour,
-        minute,
-        is24HourFormat
-    )
 
     val titulo = when (tipoAlarma) {
         "dia" -> "Alarma Turno Día"
@@ -222,7 +214,7 @@ fun ConfigurarAlarmaScreen(
                 }
             }
 
-            // Nombre de la Alarma (Solo editable para alarmas personales, fijo para General y Turnos)
+            // Nombre de la Alarma (Solo editable para alarmas personales)
             if (tipoAlarma != "general" && tipoAlarma != "dia" && tipoAlarma != "noche") {
                 Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                     Text("NOMBRE DE LA ALARMA", color = Color.Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -247,14 +239,14 @@ fun ConfigurarAlarmaScreen(
                 }
             }
 
-            // Selector Visual de Hora Grande
+            // Selector Visual de Hora con Ruedas Deslizantes (Wheel Time Picker)
             Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                 Text("HORA DE LA ALARMA", color = Color.Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { timePickerDialog.show() },
+                        .clickable { showWheelTimePicker = true },
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -477,7 +469,7 @@ fun ConfigurarAlarmaScreen(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Botón "+ Agregar alarma" exclusivo dentro de la pantalla Alarma General
+                // Botón "Agregar alarma" exclusivo dentro de la pantalla Alarma General
                 val isLimitReached = alarmIds.size >= 5
                 Button(
                     onClick = {
@@ -516,6 +508,22 @@ fun ConfigurarAlarmaScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+
+    if (showWheelTimePicker) {
+        WheelTimePickerDialog(
+            initialHour = hour,
+            initialMinute = minute,
+            is24HourFormat = is24HourFormat,
+            onConfirm = { h, m ->
+                hour = h
+                minute = m
+                showWheelTimePicker = false
+            },
+            onDismiss = {
+                showWheelTimePicker = false
+            }
+        )
     }
 
     if (showRepeatDialog) {
@@ -662,5 +670,198 @@ fun ConfigurarAlarmaScreen(
                 TextButton(onClick = { showSnoozeMaxDialog = false }) { Text("Cerrar") }
             }
         )
+    }
+}
+
+@Composable
+fun WheelTimePickerDialog(
+    initialHour: Int,
+    initialMinute: Int,
+    is24HourFormat: Boolean,
+    onConfirm: (hour: Int, minute: Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val isPmInitial = initialHour >= 12
+    val hour12Initial = when {
+        initialHour == 0 -> 12
+        initialHour > 12 -> initialHour - 12
+        else -> initialHour
+    }
+
+    var selectedHour by remember { mutableStateOf(if (is24HourFormat) initialHour else hour12Initial) }
+    var selectedMinute by remember { mutableStateOf(initialMinute) }
+    var selectedAmPm by remember { mutableStateOf(if (isPmInitial) 1 else 0) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(20.dp),
+        title = {
+            Text(
+                text = "Seleccionar hora",
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+                color = BluePrimary,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
+        },
+        text = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Hours Wheel
+                val hoursList = if (is24HourFormat) (0..23).toList() else (1..12).toList()
+                val initialHourIdx = hoursList.indexOf(selectedHour).coerceAtLeast(0)
+                WheelPicker(
+                    items = hoursList.map { String.format("%02d", it) },
+                    initialIndex = initialHourIdx,
+                    onItemSelected = { idx ->
+                        selectedHour = hoursList[idx]
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+
+                Text(
+                    text = ":",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = BluePrimary,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+
+                // Minutes Wheel
+                val minutesList = (0..59).toList()
+                val initialMinIdx = minutesList.indexOf(selectedMinute).coerceAtLeast(0)
+                WheelPicker(
+                    items = minutesList.map { String.format("%02d", it) },
+                    initialIndex = initialMinIdx,
+                    onItemSelected = { idx ->
+                        selectedMinute = minutesList[idx]
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+
+                // AM/PM Wheel (if 12h format)
+                if (!is24HourFormat) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    val amPmList = listOf("AM", "PM")
+                    WheelPicker(
+                        items = amPmList,
+                        initialIndex = selectedAmPm,
+                        onItemSelected = { idx ->
+                            selectedAmPm = idx
+                        },
+                        modifier = Modifier.weight(0.8f)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val finalHour = if (is24HourFormat) {
+                        selectedHour
+                    } else {
+                        when {
+                            selectedAmPm == 0 && selectedHour == 12 -> 0
+                            selectedAmPm == 0 -> selectedHour
+                            selectedAmPm == 1 && selectedHour == 12 -> 12
+                            else -> selectedHour + 12
+                        }
+                    }
+                    onConfirm(finalHour, selectedMinute)
+                }
+            ) {
+                Text("OK", fontWeight = FontWeight.Bold, color = BluePrimary, fontSize = 16.sp)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("CANCELAR", fontWeight = FontWeight.Bold, color = Color.Gray, fontSize = 16.sp)
+            }
+        }
+    )
+}
+
+@Composable
+fun WheelPicker(
+    items: List<String>,
+    initialIndex: Int,
+    onItemSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val itemHeight = 44.dp
+    val visibleItemCount = 3
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
+    val coroutineScope = rememberCoroutineScope()
+
+    val centerIndex = remember {
+        derivedStateOf {
+            val layoutInfo = listState.layoutInfo
+            val visibleItems = layoutInfo.visibleItemsInfo
+            if (visibleItems.isEmpty()) initialIndex
+            else {
+                val containerCenter = layoutInfo.viewportStartOffset + (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset) / 2
+                val closest = visibleItems.minByOrNull { item ->
+                    kotlin.math.abs((item.offset + item.size / 2) - containerCenter)
+                }
+                val idx = closest?.index ?: initialIndex
+                idx.coerceIn(0, items.size - 1)
+            }
+        }
+    }
+
+    LaunchedEffect(centerIndex.value) {
+        onItemSelected(centerIndex.value)
+    }
+
+    Box(
+        modifier = modifier
+            .height(itemHeight * visibleItemCount)
+            .fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
+        // Blue highlight background for center item
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.9f)
+                .height(itemHeight)
+                .background(Color(0xFFE5F2FC), RoundedCornerShape(10.dp))
+        )
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = itemHeight),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            items(items.size) { index ->
+                val isSelected = index == centerIndex.value
+                Box(
+                    modifier = Modifier
+                        .height(itemHeight)
+                        .fillMaxWidth()
+                        .clickable {
+                            coroutineScope.launch {
+                                listState.animateScrollToItem(index)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = items[index],
+                        fontSize = if (isSelected) 22.sp else 16.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isSelected) BluePrimary else Color.Gray
+                    )
+                }
+            }
+        }
     }
 }

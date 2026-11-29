@@ -58,6 +58,8 @@ class PreferencesRepository(private val context: Context) {
         val TIME_FORMAT_24H_KEY = booleanPreferencesKey("time_format_24h")
         val SCHEDULED_ALARMS_REGISTRY_KEY = stringSetPreferencesKey("scheduled_alarms_registry")
         val ALARM_IDS_KEY = stringPreferencesKey("alarm_ids")
+        val SHOW_CHARACTER_KEY = booleanPreferencesKey("show_character_enabled")
+        val SELECTED_CHARACTER_KEY = stringPreferencesKey("selected_character")
         
         fun getAlarmNameKey(type: String) = stringPreferencesKey("${type}_alarm_name")
         fun getAlarmEnabledKey(type: String) = booleanPreferencesKey("${type}_alarm_enabled")
@@ -354,6 +356,30 @@ class PreferencesRepository(private val context: Context) {
                 if (current.remove(type)) {
                     prefs[ALARM_IDS_KEY] = current.joinToString(",")
                 }
+            }
+        }
+    }
+
+    val showCharacterEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[SHOW_CHARACTER_KEY] ?: false
+    }
+
+    suspend fun saveShowCharacterEnabled(enabled: Boolean) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[SHOW_CHARACTER_KEY] = enabled
+            }
+        }
+    }
+
+    val selectedCharacter: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[SELECTED_CHARACTER_KEY] ?: "el"
+    }
+
+    suspend fun saveSelectedCharacter(character: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[SELECTED_CHARACTER_KEY] = character
             }
         }
     }
