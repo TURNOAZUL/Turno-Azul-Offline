@@ -76,6 +76,8 @@ class AlarmRingService : Service() {
         val notificationName = when (category) {
             "dia" -> "Alarma Turno Día"
             "noche" -> "Alarma Turno Noche"
+            "laboral", "laboral_24" -> "Alarma Inicio Día Laboral"
+            "primer_turno", "primer_turno_24" -> "Alarma Primer Turno"
             else -> "Alarma General"
         }
 

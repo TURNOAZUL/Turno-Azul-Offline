@@ -62,8 +62,9 @@ fun ConfigurarAlarmaScreen(
     ).value
 
     val alarmIds by repository.alarmIds.collectAsState(initial = listOf("general"))
+    val alarmIds24 by repository.alarmIds24.collectAsState(initial = listOf("general_24"))
 
-    var name by remember(initialConfig) { mutableStateOf(if (tipoAlarma == "general") "Alarma General" else initialConfig.name) }
+    var name by remember(initialConfig) { mutableStateOf(if (tipoAlarma == "general" || tipoAlarma == "general_24") "Alarma General" else initialConfig.name) }
     var hour by remember(initialConfig) { mutableStateOf(initialConfig.hour) }
     var minute by remember(initialConfig) { mutableStateOf(initialConfig.minute) }
     var soundUri by remember(initialConfig) { mutableStateOf(initialConfig.soundUri) }
@@ -97,20 +98,26 @@ fun ConfigurarAlarmaScreen(
     val titulo = when (tipoAlarma) {
         "dia" -> "Alarma Turno Día"
         "noche" -> "Alarma Turno Noche"
-        "general" -> "Alarma General"
+        "general", "general_24" -> "Alarma General"
+        "laboral", "laboral_24" -> "Alarma Inicio Día Laboral"
+        "primer_turno", "primer_turno_24" -> "Alarma Primer Turno"
         else -> name.ifBlank { "Configurar Alarma" }
     }
 
     val iconInfo = when (tipoAlarma) {
         "dia" -> Triple(Icons.Default.WbSunny, Color(0xFFF57F17), Color(0xFFFFF9C4))
         "noche" -> Triple(Icons.Default.ModeNight, Color(0xFF4527A0), Color(0xFFEDE7F6))
+        "laboral", "laboral_24", "primer_turno", "primer_turno_24" -> Triple(Icons.Default.WbSunny, BluePrimary, Color(0xFFE3F2FD))
         else -> Triple(Icons.Default.Alarm, BluePrimary, Color(0xFFE3F2FD))
     }
 
     val descripcion = when (tipoAlarma) {
         "dia" -> "Esta alarma sonará de forma automática únicamente los días que te corresponda trabajar en turno de día (2.º y 3.º)."
         "noche" -> "Esta alarma sonará de forma automática únicamente las tardes o noches que te corresponda entrar al turno de noche (4.º y 1.º)."
+        "laboral", "laboral_24" -> "Esta alarma sonará de forma automática únicamente los días que te corresponda trabajar en turno de 24 horas (24x48)."
+        "primer_turno", "primer_turno_24" -> "Esta alarma sonará únicamente en los días de trabajo con subturno 3/1 (primer turno)."
         "general" -> "Administra tu Alarma General principal y tus alarmas personales adicionales desde esta misma pantalla."
+        "general_24" -> "Administra tu Alarma General 24x48 principal y tus alarmas personales 24x48 adicionales desde esta misma pantalla."
         else -> "Configura el nombre, hora, repetición y opciones de posponer para tu alarma personal."
     }
 
@@ -215,7 +222,7 @@ fun ConfigurarAlarmaScreen(
             }
 
             // Nombre de la Alarma (Solo editable para alarmas personales)
-            if (tipoAlarma != "general" && tipoAlarma != "dia" && tipoAlarma != "noche") {
+            if (tipoAlarma != "general" && tipoAlarma != "general_24" && tipoAlarma != "dia" && tipoAlarma != "noche" && tipoAlarma != "laboral" && tipoAlarma != "laboral_24" && tipoAlarma != "primer_turno" && tipoAlarma != "primer_turno_24") {
                 Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                     Text("NOMBRE DE LA ALARMA", color = Color.Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(4.dp))
@@ -414,7 +421,8 @@ fun ConfigurarAlarmaScreen(
             // =========================================================================
             // SI ES ALARMA GENERAL, MOSTRAR AQUÍ LAS ALARMAS PERSONALES Y EL BOTÓN "+ Agregar alarma"
             // =========================================================================
-            if (tipoAlarma == "general") {
+            if (tipoAlarma == "general" || tipoAlarma == "general_24") {
+                val is24 = tipoAlarma == "general_24"
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Alarmas Personales Adicionales",
@@ -431,7 +439,9 @@ fun ConfigurarAlarmaScreen(
                     modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
                 )
 
-                val customAlarmIds = alarmIds.filter { it != "general" }
+                val currentAlarmIds = if (is24) alarmIds24 else alarmIds
+                val generalId = if (is24) "general_24" else "general"
+                val customAlarmIds = currentAlarmIds.filter { it != generalId }
                 if (customAlarmIds.isEmpty()) {
                     Text(
                         text = "No hay alarmas personales adicionales creadas.",
@@ -459,7 +469,7 @@ fun ConfigurarAlarmaScreen(
                             onConfigClick = { onNavigateToConfig?.invoke(customId) },
                             onDelete = {
                                 scope.launch {
-                                    repository.deleteAlarm(customId)
+                                    if (is24) repository.deleteAlarm24(customId) else repository.deleteAlarm(customId)
                                     AlarmSyncManager.syncCurrentState(context)
                                 }
                             }
@@ -470,15 +480,16 @@ fun ConfigurarAlarmaScreen(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 // Botón "Agregar alarma" exclusivo dentro de la pantalla Alarma General
-                val isLimitReached = alarmIds.size >= 5
+                val isLimitReached = currentAlarmIds.size >= 5
                 Button(
                     onClick = {
                         if (isLimitReached) {
                             Toast.makeText(context, "Has alcanzado el límite máximo de 5 alarmas", Toast.LENGTH_SHORT).show()
                         } else {
-                            val nextId = if (!alarmIds.contains("custom_1")) "custom_1" else if (!alarmIds.contains("custom_2")) "custom_2" else if (!alarmIds.contains("custom_3")) "custom_3" else "custom_4"
+                            val prefix = if (is24) "custom_24_" else "custom_"
+                            val nextId = if (!currentAlarmIds.contains("${prefix}1")) "${prefix}1" else if (!currentAlarmIds.contains("${prefix}2")) "${prefix}2" else if (!currentAlarmIds.contains("${prefix}3")) "${prefix}3" else "${prefix}4"
                             scope.launch {
-                                val added = repository.addCustomAlarm(nextId)
+                                val added = if (is24) repository.addCustomAlarm24(nextId) else repository.addCustomAlarm(nextId)
                                 if (added) {
                                     onNavigateToConfig?.invoke(nextId)
                                 } else {

@@ -58,45 +58,73 @@ object AlarmSyncManager {
     suspend fun syncCurrentState(context: Context) {
         val repository = PreferencesRepository(context)
 
-        // 1. Sincronizar Alarmas independientes (General y Personalizadas)
+        // 1. Sincronizar Alarmas independientes (General, General 24 y Personalizadas)
         val alarmIds = repository.alarmIds.first()
         for (alarmId in alarmIds) {
-            if (alarmId != "dia" && alarmId != "noche") {
+            if (alarmId != "dia" && alarmId != "noche" && alarmId != "laboral_24" && alarmId != "primer_turno_24") {
+                syncNonShiftAlarm(context, repository, alarmId)
+            }
+        }
+        syncNonShiftAlarm(context, repository, "general_24")
+        val alarmIds24 = repository.alarmIds24.first()
+        for (alarmId in alarmIds24) {
+            if (alarmId != "laboral_24" && alarmId != "primer_turno_24") {
                 syncNonShiftAlarm(context, repository, alarmId)
             }
         }
 
-        // 2. Sincronizar Sistema 12x24 (Turno Día y Turno Noche) si aplica
+        // 2. Sincronizar Sistema de Turnos activo
         val tipoTurnoStr = repository.tipoTurnoActivo.first()
         val tipoTurno = try { TipoTurno.valueOf(tipoTurnoStr) } catch(e: Exception) { TipoTurno.DOCE_VEINTICUATRO }
 
-        if (tipoTurno != TipoTurno.DOCE_VEINTICUATRO) {
+        if (tipoTurno == TipoTurno.DOCE_VEINTICUATRO) {
+            val companiaStr = repository.companiaSeleccionada.first()
+            val compania = try { Compania.valueOf(companiaStr) } catch(e:Exception) { Compania.AMARILLA }
+            val dEntrada = repository.diaEntrada.first()
+            val dSalida = repository.diaSalida.first()
+            val nEntrada = repository.nocheEntrada.first()
+            val nSalida = repository.nocheSalida.first()
+            val subDia = repository.subturnoDia.first()
+            val subNoche = repository.subturnoNoche.first()
+            val refDia = repository.fechaRefSubturnoDia.first()
+            val refNoche = repository.fechaRefSubturnoNoche.first()
+
+            val futureDates = TurnoAlarmUtils.calculateFutureAlarms(
+                tipoTurno = tipoTurno,
+                compania = compania,
+                dEntrada = dEntrada, dSalida = dSalida, nEntrada = nEntrada, nSalida = nSalida,
+                entrada24 = "", salida24 = "", entrada10 = "", salida10 = "",
+                subDia = subDia, subNoche = subNoche,
+                refDia = refDia, refNoche = refNoche,
+                sub24 = "", ref24 = 0L
+            )
+
+            syncAlarms12x24(context, repository, futureDates)
+            syncAlarms24x48(context, repository, FutureAlarmDates(false, emptyList(), emptyList(), emptyList()))
+        } else if (tipoTurno == TipoTurno.VEINTICUATRO_CUARENTA_OCHO) {
             syncAlarms12x24(context, repository, FutureAlarmDates(false, emptyList(), emptyList(), emptyList()))
-            return
+
+            val companiaStr = repository.compania24Seleccionada.first()
+            val compania = try { Compania.valueOf(companiaStr) } catch(e:Exception) { Compania.AZUL }
+            val entrada24 = repository.entrada24.first()
+            val salida24 = repository.salida24.first()
+            val sub24 = repository.subturno24.first()
+            val ref24 = repository.fechaRefSubturno24.first()
+
+            val futureDates = TurnoAlarmUtils.calculateFutureAlarms24x48(
+                tipoTurno = tipoTurno,
+                compania = compania,
+                entrada24 = entrada24,
+                salida24 = salida24,
+                sub24 = sub24,
+                ref24 = ref24
+            )
+
+            syncAlarms24x48(context, repository, futureDates)
+        } else {
+            syncAlarms12x24(context, repository, FutureAlarmDates(false, emptyList(), emptyList(), emptyList()))
+            syncAlarms24x48(context, repository, FutureAlarmDates(false, emptyList(), emptyList(), emptyList()))
         }
-        
-        val companiaStr = repository.companiaSeleccionada.first()
-        val compania = try { Compania.valueOf(companiaStr) } catch(e:Exception) { Compania.AMARILLA }
-        val dEntrada = repository.diaEntrada.first()
-        val dSalida = repository.diaSalida.first()
-        val nEntrada = repository.nocheEntrada.first()
-        val nSalida = repository.nocheSalida.first()
-        val subDia = repository.subturnoDia.first()
-        val subNoche = repository.subturnoNoche.first()
-        val refDia = repository.fechaRefSubturnoDia.first()
-        val refNoche = repository.fechaRefSubturnoNoche.first()
-
-        val futureDates = TurnoAlarmUtils.calculateFutureAlarms(
-            tipoTurno = tipoTurno,
-            compania = compania,
-            dEntrada = dEntrada, dSalida = dSalida, nEntrada = nEntrada, nSalida = nSalida,
-            entrada24 = "", salida24 = "", entrada10 = "", salida10 = "",
-            subDia = subDia, subNoche = subNoche,
-            refDia = refDia, refNoche = refNoche,
-            sub24 = "", ref24 = 0L
-        )
-
-        syncAlarms12x24(context, repository, futureDates)
     }
 
     /**
@@ -313,6 +341,92 @@ object AlarmSyncManager {
         // 7. Actualizar el Registro Persistente
         repository.updateScheduledAlarmsForModality("12x24", confirmedSignatures)
 
+        return !hasPermissionError
+    }
+
+    /**
+     * Función principal de Reconciliación Inteligente para Sistema 24x48 (Alarma Inicio Día Laboral y Alarma Primer Turno).
+     */
+    suspend fun syncAlarms24x48(
+        context: Context,
+        repository: PreferencesRepository,
+        futureDates: FutureAlarmDates
+    ): Boolean {
+        if (!futureDates.isApplicable) {
+            Log.d("AlarmSyncManager", "Sincronización 24x48 abortada: El modelo no aplica.")
+            val currentSignatures = repository.scheduledAlarmsRegistry.first()
+            val old24x48Signatures = currentSignatures.filter { it.startsWith("24x48|") }
+            old24x48Signatures.forEach { sig ->
+                val parsed = parseSignature(sig)
+                if (parsed != null) {
+                    AlarmScheduler.cancelAlarm(context, parsed.first, parsed.second)
+                }
+            }
+            repository.clearScheduledAlarmsForModality("24x48")
+            return true
+        }
+
+        val laboralConfig = repository.getAlarmConfig("laboral_24").first()
+        val primerTurnoConfig = repository.getAlarmConfig("primer_turno_24").first()
+
+        val desiredSignatures = mutableSetOf<String>()
+        val desiredTimestamps = mutableMapOf<String, Long>()
+        val now = System.currentTimeMillis()
+
+        fun getNextValid(dates: List<String>, config: AlarmConfig): Pair<String, Long>? {
+            for (date in dates) {
+                val ts = createTimestamp(date, config)
+                if (ts > now) return Pair(date, ts)
+            }
+            return null
+        }
+
+        if (laboralConfig.enabled) {
+            getNextValid(futureDates.laboral24Alarms, laboralConfig)?.let { (date, ts) ->
+                val sig = "24x48|laboral|$date"
+                desiredSignatures.add(sig)
+                desiredTimestamps[sig] = ts
+            }
+        }
+        if (primerTurnoConfig.enabled) {
+            getNextValid(futureDates.primerTurno24Alarms, primerTurnoConfig)?.let { (date, ts) ->
+                val sig = "24x48|primer_turno|$date"
+                desiredSignatures.add(sig)
+                desiredTimestamps[sig] = ts
+            }
+        }
+
+        val allOldSignatures = repository.scheduledAlarmsRegistry.first()
+        val old24x48Signatures = allOldSignatures.filter { it.startsWith("24x48|") }.toSet()
+
+        val signaturesToCancel = old24x48Signatures - desiredSignatures
+        val signaturesToSchedule = desiredSignatures
+
+        signaturesToCancel.forEach { sig ->
+            val parsed = parseSignature(sig)
+            if (parsed != null) {
+                AlarmScheduler.cancelAlarm(context, parsed.first, parsed.second)
+            }
+        }
+
+        val confirmedSignatures = mutableSetOf<String>()
+        var hasPermissionError = false
+
+        signaturesToSchedule.forEach { sig ->
+            val parsed = parseSignature(sig)
+            val ts = desiredTimestamps[sig] ?: 0L
+
+            if (parsed != null && ts > 0L) {
+                val result = AlarmScheduler.scheduleExactAlarm(context, parsed.first, parsed.second, ts)
+                when (result) {
+                    ScheduleResult.SCHEDULED -> confirmedSignatures.add(sig)
+                    ScheduleResult.PERMISSION_REQUIRED -> hasPermissionError = true
+                    else -> {}
+                }
+            }
+        }
+
+        repository.updateScheduledAlarmsForModality("24x48", confirmedSignatures)
         return !hasPermissionError
     }
 }

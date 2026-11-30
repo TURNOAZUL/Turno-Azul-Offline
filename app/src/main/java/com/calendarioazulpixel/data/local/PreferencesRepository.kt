@@ -58,6 +58,7 @@ class PreferencesRepository(private val context: Context) {
         val TIME_FORMAT_24H_KEY = booleanPreferencesKey("time_format_24h")
         val SCHEDULED_ALARMS_REGISTRY_KEY = stringSetPreferencesKey("scheduled_alarms_registry")
         val ALARM_IDS_KEY = stringPreferencesKey("alarm_ids")
+        val ALARM_IDS_24_KEY = stringPreferencesKey("alarm_ids_24")
         val SHOW_CHARACTER_KEY = booleanPreferencesKey("show_character_enabled")
         val SELECTED_CHARACTER_KEY = stringPreferencesKey("selected_character")
         
@@ -360,6 +361,38 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    val alarmIds24: Flow<List<String>> = context.dataStore.data.map { prefs ->
+        val str = prefs[ALARM_IDS_24_KEY] ?: "general_24"
+        str.split(",").filter { it.isNotBlank() }
+    }
+
+    suspend fun addCustomAlarm24(type: String): Boolean {
+        var added = false
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                val current = (prefs[ALARM_IDS_24_KEY] ?: "general_24").split(",").filter { it.isNotBlank() }.toMutableList()
+                if (current.size < 5 && !current.contains(type)) {
+                    current.add(type)
+                    prefs[ALARM_IDS_24_KEY] = current.joinToString(",")
+                    added = true
+                }
+            }
+        }
+        return added
+    }
+
+    suspend fun deleteAlarm24(type: String) {
+        if (type == "general_24") return
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                val current = (prefs[ALARM_IDS_24_KEY] ?: "general_24").split(",").filter { it.isNotBlank() }.toMutableList()
+                if (current.remove(type)) {
+                    prefs[ALARM_IDS_24_KEY] = current.joinToString(",")
+                }
+            }
+        }
+    }
+
     val showCharacterEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[SHOW_CHARACTER_KEY] ?: true
     }
@@ -384,23 +417,44 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    private fun normalizeAlarmType(type: String): String = when (type) {
+        "laboral" -> "laboral_24"
+        "primer_turno" -> "primer_turno_24"
+        else -> type
+    }
+
     fun getAlarmConfig(type: String): Flow<com.calendarioazulpixel.domain.model.AlarmConfig> = context.dataStore.data.map { prefs ->
-        val defaultHour = when (type) {
+        val normType = normalizeAlarmType(type)
+        val defaultHour = when (normType) {
             "noche" -> 16 // 04:00 PM
             "dia" -> 4    // 04:30 AM
+            "laboral_24" -> 4
+            "primer_turno_24" -> 5
             else -> 5     // 05:00 AM
         }
-        val defaultMin = if (type == "dia") 30 else 0
-        val defaultName = when (type) {
+        val defaultMin = when (normType) {
+            "dia", "laboral_24" -> 30
+            else -> 0
+        }
+        val defaultName = when (normType) {
             "general" -> "Alarma General"
             "dia" -> "Alarma Turno Día"
             "noche" -> "Alarma Turno Noche"
+            "general_24" -> "Alarma General"
+            "laboral_24" -> "Alarma Inicio Día Laboral"
+            "primer_turno_24" -> "Alarma Primer Turno"
             "custom_1" -> "Alarma Personalizada 1"
             "custom_2" -> "Alarma Personalizada 2"
+            "custom_3" -> "Alarma Personalizada 3"
+            "custom_4" -> "Alarma Personalizada 4"
+            "custom_24_1" -> "Alarma Personalizada 1"
+            "custom_24_2" -> "Alarma Personalizada 2"
+            "custom_24_3" -> "Alarma Personalizada 3"
+            "custom_24_4" -> "Alarma Personalizada 4"
             else -> "Alarma"
         }
         
-        val repeatDaysStr = prefs[getAlarmRepeatDaysKey(type)] ?: ""
+        val repeatDaysStr = prefs[getAlarmRepeatDaysKey(normType)] ?: ""
         val repeatDaysList = if (repeatDaysStr.isNotEmpty()) {
             repeatDaysStr.split(",").mapNotNull { it.toIntOrNull() }
         } else {
@@ -409,48 +463,50 @@ class PreferencesRepository(private val context: Context) {
         
         com.calendarioazulpixel.domain.model.AlarmConfig(
             type = type,
-            enabled = prefs[getAlarmEnabledKey(type)] ?: false,
-            hour = prefs[getAlarmHourKey(type)] ?: defaultHour,
-            minute = prefs[getAlarmMinuteKey(type)] ?: defaultMin,
-            soundUri = prefs[getAlarmSoundUriKey(type)] ?: "",
-            soundName = prefs[getAlarmSoundNameKey(type)] ?: "Tono predeterminado",
-            vibrate = prefs[getAlarmVibrateKey(type)] ?: true,
-            repeatInterval = prefs[getAlarmRepeatKey(type)] ?: 0,
-            durationMinutes = prefs[getAlarmDurationKey(type)] ?: 5,
-            name = prefs[getAlarmNameKey(type)] ?: defaultName,
-            repeatMode = prefs[getAlarmRepeatModeKey(type)] ?: "once",
+            enabled = prefs[getAlarmEnabledKey(normType)] ?: false,
+            hour = prefs[getAlarmHourKey(normType)] ?: defaultHour,
+            minute = prefs[getAlarmMinuteKey(normType)] ?: defaultMin,
+            soundUri = prefs[getAlarmSoundUriKey(normType)] ?: "",
+            soundName = prefs[getAlarmSoundNameKey(normType)] ?: "Tono predeterminado",
+            vibrate = prefs[getAlarmVibrateKey(normType)] ?: true,
+            repeatInterval = prefs[getAlarmRepeatKey(normType)] ?: 0,
+            durationMinutes = prefs[getAlarmDurationKey(normType)] ?: 5,
+            name = prefs[getAlarmNameKey(normType)] ?: defaultName,
+            repeatMode = prefs[getAlarmRepeatModeKey(normType)] ?: "once",
             repeatDays = repeatDaysList,
-            snoozeEnabled = prefs[getAlarmSnoozeEnabledKey(type)] ?: false,
-            snoozeIntervalMinutes = prefs[getAlarmSnoozeIntervalKey(type)] ?: 5,
-            snoozeMaxCount = prefs[getAlarmSnoozeMaxCountKey(type)] ?: 3
+            snoozeEnabled = prefs[getAlarmSnoozeEnabledKey(normType)] ?: false,
+            snoozeIntervalMinutes = prefs[getAlarmSnoozeIntervalKey(normType)] ?: 5,
+            snoozeMaxCount = prefs[getAlarmSnoozeMaxCountKey(normType)] ?: 3
         )
     }
 
     suspend fun saveAlarmConfig(config: com.calendarioazulpixel.domain.model.AlarmConfig) {
+        val normType = normalizeAlarmType(config.type)
         withContext(NonCancellable) {
             context.dataStore.edit { prefs ->
-                prefs[getAlarmNameKey(config.type)] = config.name
-                prefs[getAlarmEnabledKey(config.type)] = config.enabled
-                prefs[getAlarmHourKey(config.type)] = config.hour
-                prefs[getAlarmMinuteKey(config.type)] = config.minute
-                prefs[getAlarmSoundUriKey(config.type)] = config.soundUri
-                prefs[getAlarmSoundNameKey(config.type)] = config.soundName
-                prefs[getAlarmVibrateKey(config.type)] = config.vibrate
-                prefs[getAlarmRepeatKey(config.type)] = config.repeatInterval
-                prefs[getAlarmDurationKey(config.type)] = config.durationMinutes
-                prefs[getAlarmRepeatModeKey(config.type)] = config.repeatMode
-                prefs[getAlarmRepeatDaysKey(config.type)] = config.repeatDays.joinToString(",")
-                prefs[getAlarmSnoozeEnabledKey(config.type)] = config.snoozeEnabled
-                prefs[getAlarmSnoozeIntervalKey(config.type)] = config.snoozeIntervalMinutes
-                prefs[getAlarmSnoozeMaxCountKey(config.type)] = config.snoozeMaxCount
+                prefs[getAlarmNameKey(normType)] = config.name
+                prefs[getAlarmEnabledKey(normType)] = config.enabled
+                prefs[getAlarmHourKey(normType)] = config.hour
+                prefs[getAlarmMinuteKey(normType)] = config.minute
+                prefs[getAlarmSoundUriKey(normType)] = config.soundUri
+                prefs[getAlarmSoundNameKey(normType)] = config.soundName
+                prefs[getAlarmVibrateKey(normType)] = config.vibrate
+                prefs[getAlarmRepeatKey(normType)] = config.repeatInterval
+                prefs[getAlarmDurationKey(normType)] = config.durationMinutes
+                prefs[getAlarmRepeatModeKey(normType)] = config.repeatMode
+                prefs[getAlarmRepeatDaysKey(normType)] = config.repeatDays.joinToString(",")
+                prefs[getAlarmSnoozeEnabledKey(normType)] = config.snoozeEnabled
+                prefs[getAlarmSnoozeIntervalKey(normType)] = config.snoozeIntervalMinutes
+                prefs[getAlarmSnoozeMaxCountKey(normType)] = config.snoozeMaxCount
             }
         }
     }
     
     suspend fun toggleAlarmEnabled(type: String, enabled: Boolean) {
+        val normType = normalizeAlarmType(type)
         withContext(NonCancellable) {
             context.dataStore.edit { prefs ->
-                prefs[getAlarmEnabledKey(type)] = enabled
+                prefs[getAlarmEnabledKey(normType)] = enabled
             }
         }
     }

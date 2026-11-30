@@ -33,10 +33,12 @@ object AlarmScheduler {
                 val dateInt = "$y$m$d".toIntOrNull() ?: 0
 
                 val categoryOffset = when (category) {
-                    "general" -> 100000000
-                    "dia"     -> 200000000
-                    "noche"   -> 300000000
-                    else      -> 900000000
+                    "general", "general_24" -> 100000000
+                    "dia"                   -> 200000000
+                    "noche"                 -> 300000000
+                    "laboral", "laboral_24" -> 400000000
+                    "primer_turno", "primer_turno_24" -> 500000000
+                    else                    -> 900000000
                 }
                 return categoryOffset + dateInt
             }
