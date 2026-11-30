@@ -361,7 +361,7 @@ class PreferencesRepository(private val context: Context) {
     }
 
     val showCharacterEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
-        prefs[SHOW_CHARACTER_KEY] ?: false
+        prefs[SHOW_CHARACTER_KEY] ?: true
     }
 
     suspend fun saveShowCharacterEnabled(enabled: Boolean) {
