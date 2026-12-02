@@ -54,6 +54,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     object Alarmas : Screen("alarmas", "Alarmas")
     object Clima : Screen("clima", "Clima")
     object Ayuda : Screen("ayuda", "Ayuda")
+    object GestionInstitucional : Screen("gestion_institucional", "Gestión Institucional")
     object Configuracion : Screen("configuracion", "Configuración")
     object Administracion : Screen("administracion", "Administración")
     object Permutas : Screen("permutas", "Permutas")
@@ -204,6 +205,9 @@ fun AppNavigation(initialRoute: String? = null) {
             }
             composable(Screen.Clima.route) { ClimaScreen() }
             composable(Screen.Ayuda.route) { AyudaScreen() }
+            composable(Screen.GestionInstitucional.route) { 
+                GestionInstitucionalScreen(onNavigateBack = { navController.popBackStack() }) 
+            }
             composable(Screen.Permutas.route) { com.calendarioazulpixel.ui.screens.PermutasScreen(onNavigate = { ruta -> navController.navigate(ruta) }, onNavigateBack = { navController.popBackStack() }) }
             composable(Screen.RegistroPermuta.route) { 
                 com.calendarioazulpixel.ui.screens.RegistroPermutaScreen(

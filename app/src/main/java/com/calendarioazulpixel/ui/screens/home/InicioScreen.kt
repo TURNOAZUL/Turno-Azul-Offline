@@ -596,6 +596,7 @@ data class BottomSheetOption(val title: String, val subtitle: String, val icon: 
 
 @Composable
 fun OpcionesBottomSheet(esAdministrador: Boolean, onNavigate: (String) -> Unit) {
+    val context = LocalContext.current
     val opciones = mutableListOf(
         BottomSheetOption("Permutas", "Solicita o busca permutas disponibles.", Icons.Default.SyncAlt, Screen.Permutas.route),
         BottomSheetOption("Mi calendario", "Consultar fechas y turnos.", Icons.Default.CalendarMonth, Screen.Calendario.route),
@@ -631,6 +632,48 @@ fun OpcionesBottomSheet(esAdministrador: Boolean, onNavigate: (String) -> Unit) 
             items(opciones) { opcion ->
                 BottomSheetItemRow(opcion) {
                     onNavigate(opcion.route)
+                }
+            }
+
+            // Sección independiente: Accesos Institucionales
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Accesos Institucionales",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = BluePrimary,
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp)
+                )
+            }
+
+            // 1. Gestión Institucional
+            item {
+                BottomSheetItemRow(
+                    BottomSheetOption(
+                        title = "Gestión Institucional",
+                        subtitle = "Consulta de documentos institucionales",
+                        icon = Icons.Default.AccountBalance,
+                        route = Screen.GestionInstitucional.route
+                    )
+                ) {
+                    onNavigate(Screen.GestionInstitucional.route)
+                }
+            }
+
+            // 2. Desprendible de Pago
+            item {
+                BottomSheetItemRow(
+                    BottomSheetOption(
+                        title = "Desprendible de Pago",
+                        subtitle = "Disponible próximamente",
+                        icon = Icons.Default.Receipt,
+                        route = "desprendible_pago"
+                    )
+                ) {
+                    android.widget.Toast.makeText(context, "Desprendible de Pago estará disponible próximamente", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         }
