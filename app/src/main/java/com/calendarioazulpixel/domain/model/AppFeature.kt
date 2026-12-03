@@ -20,6 +20,7 @@ object FeatureCatalog {
     val features = listOf(
         AppFeature("gestion_institucional", "Gestión Institucional", Icons.Default.AccountBalance, Screen.GestionInstitucional.route),
         AppFeature("desprendible_pago", "Desprendible de Pago", Icons.Default.Receipt, Screen.DesprendiblePago.route),
+        AppFeature("directorio_establecimientos", "Directorio", Icons.Default.Business, Screen.DirectorioEstablecimientos.route),
         AppFeature("calendario", "Mi calendario", Icons.Default.CalendarMonth, Screen.Calendario.route),
         AppFeature("turnos", "Mis turnos", Icons.Default.FormatListBulleted, Screen.Turnos.route),
         AppFeature("compensatorios", "Compensatorios", Icons.Default.Assignment, Screen.Compensatorios.route),

@@ -56,6 +56,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     object Ayuda : Screen("ayuda", "Ayuda")
     object GestionInstitucional : Screen("gestion_institucional", "Gestión Institucional")
     object DesprendiblePago : Screen("desprendible_pago", "Desprendible de Pago")
+    object DirectorioEstablecimientos : Screen("directorio_establecimientos", "Directorio de Establecimientos")
     object MasOpciones : Screen("mas_opciones", "Más opciones")
     object Configuracion : Screen("configuracion", "Configuración")
     object Administracion : Screen("administracion", "Administración")
@@ -214,6 +215,53 @@ fun AppNavigation(initialRoute: String? = null) {
             }
             composable(Screen.DesprendiblePago.route) { 
                 com.calendarioazulpixel.ui.screens.DesprendiblePagoScreen(onNavigateBack = { navController.popBackStack() }) 
+            }
+            composable(Screen.DirectorioEstablecimientos.route) { 
+                com.calendarioazulpixel.ui.screens.DirectorioEstablecimientosScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToSearch = { query ->
+                        val enc = android.net.Uri.encode(query)
+                        navController.navigate("directorio_regional/$enc/busqueda")
+                    },
+                    onNavigateToRegional = { regional ->
+                        val enc = android.net.Uri.encode(regional)
+                        navController.navigate("directorio_regional/$enc/regional")
+                    },
+                    onNavigateToDepartamento = { depto ->
+                        val enc = android.net.Uri.encode(depto)
+                        navController.navigate("directorio_regional/$enc/departamento")
+                    }
+                ) 
+            }
+            composable(
+                route = "directorio_regional/{tituloFiltro}/{tipoFiltro}",
+                arguments = listOf(
+                    navArgument("tituloFiltro") { type = NavType.StringType },
+                    navArgument("tipoFiltro") { type = NavType.StringType }
+                )
+            ) { backStackEntry ->
+                val tituloFiltro = java.net.URLDecoder.decode(backStackEntry.arguments?.getString("tituloFiltro") ?: "", "UTF-8")
+                val tipoFiltro = backStackEntry.arguments?.getString("tipoFiltro") ?: "regional"
+                com.calendarioazulpixel.ui.screens.EstablecimientosPorRegionalScreen(
+                    tituloFiltro = tituloFiltro,
+                    tipoFiltro = tipoFiltro,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToFicha = { eronId ->
+                        navController.navigate("ficha_establecimiento/$eronId")
+                    }
+                )
+            }
+            composable(
+                route = "ficha_establecimiento/{eronId}",
+                arguments = listOf(
+                    navArgument("eronId") { type = NavType.StringType }
+                )
+            ) { backStackEntry ->
+                val eronId = backStackEntry.arguments?.getString("eronId") ?: ""
+                com.calendarioazulpixel.ui.screens.FichaEstablecimientoScreen(
+                    eronId = eronId,
+                    onNavigateBack = { navController.popBackStack() }
+                )
             }
             composable(Screen.MasOpciones.route) {
                 com.calendarioazulpixel.ui.screens.home.MasOpcionesScreen(
