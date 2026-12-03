@@ -180,30 +180,8 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
                     accesosConfigurados = quickAccessFeatures,
                     globalUnreadCount = globalUnreadCount,
                     onNavigate = onNavigate,
-                    onShowMore = { showBottomSheet = true }
+                    onShowMore = { onNavigate(com.calendarioazulpixel.ui.navigation.Screen.MasOpciones.route) }
                 )
-            }
-        }
-
-        if (showBottomSheet) {
-            val currentDensity = androidx.compose.ui.platform.LocalDensity.current
-            ModalBottomSheet(
-                onDismissRequest = { showBottomSheet = false },
-                sheetState = sheetState,
-                containerColor = Color.White,
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                dragHandle = { BottomSheetDefaults.DragHandle() }
-            ) {
-                // Forzamos el LocalDensity aquí adentro para que las letras y botones de "Más" también adopten la escala elegida
-                CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides currentDensity) {
-                    OpcionesBottomSheet(
-                        esAdministrador = esAdministrador,
-                        onNavigate = { route ->
-                            showBottomSheet = false
-                            onNavigate(route)
-                        }
-                    )
-                }
             }
         }
     }
@@ -629,21 +607,12 @@ fun OpcionesBottomSheet(esAdministrador: Boolean, onNavigate: (String) -> Unit) 
         LazyColumn(
             modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp) // Espacio al final
         ) {
-            items(opciones) { opcion ->
-                BottomSheetItemRow(opcion) {
-                    onNavigate(opcion.route)
-                }
-            }
-
-            // Sección independiente: Accesos Institucionales
+            // Sección independiente al inicio: ACCESOS INSTITUCIONALES
             item {
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
-                Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "Accesos Institucionales",
+                    text = "ACCESOS INSTITUCIONALES",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
+                    fontSize = 14.sp,
                     color = BluePrimary,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp)
                 )
@@ -668,12 +637,24 @@ fun OpcionesBottomSheet(esAdministrador: Boolean, onNavigate: (String) -> Unit) 
                 BottomSheetItemRow(
                     BottomSheetOption(
                         title = "Desprendible de Pago",
-                        subtitle = "Disponible próximamente",
+                        subtitle = "Consulta tu nómina y descarga tus comprobantes de pago",
                         icon = Icons.Default.Receipt,
-                        route = "desprendible_pago"
+                        route = Screen.DesprendiblePago.route
                     )
                 ) {
-                    android.widget.Toast.makeText(context, "Desprendible de Pago estará disponible próximamente", android.widget.Toast.LENGTH_SHORT).show()
+                    onNavigate(Screen.DesprendiblePago.route)
+                }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            items(opciones) { opcion ->
+                BottomSheetItemRow(opcion) {
+                    onNavigate(opcion.route)
                 }
             }
         }

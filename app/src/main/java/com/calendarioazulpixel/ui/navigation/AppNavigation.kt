@@ -55,6 +55,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     object Clima : Screen("clima", "Clima")
     object Ayuda : Screen("ayuda", "Ayuda")
     object GestionInstitucional : Screen("gestion_institucional", "Gestión Institucional")
+    object DesprendiblePago : Screen("desprendible_pago", "Desprendible de Pago")
+    object MasOpciones : Screen("mas_opciones", "Más opciones")
     object Configuracion : Screen("configuracion", "Configuración")
     object Administracion : Screen("administracion", "Administración")
     object Permutas : Screen("permutas", "Permutas")
@@ -93,11 +95,13 @@ fun AppNavigation(initialRoute: String? = null) {
     // Si hay una ruta inicial desde una notificación, arrancamos ahí. Si no, usamos Inicio o Auth
     val startDestination = initialRoute ?: (if (auth.currentUser != null) Screen.Inicio.route else Screen.Auth.route)
 
+    val bottomNavRoutes = remember { itemsNav.map { it.route } }
+
     Scaffold(
         bottomBar = {
             val navBackStackEntry by navController.currentBackStackEntryAsState()
             val currentRoute = navBackStackEntry?.destination?.route
-            if (currentRoute != Screen.Auth.route) {
+            if (currentRoute in bottomNavRoutes) {
                 NavigationBar(
                     containerColor = androidx.compose.ui.graphics.Color.White
                 ) {
@@ -179,10 +183,10 @@ fun AppNavigation(initialRoute: String? = null) {
                     onNavigateBack = { navController.popBackStack() }
                 ) 
             }
-            composable(Screen.Novedades.route) { NovedadesScreen() }
-            composable(Screen.Servicios.route) { ServiciosScreen() }
-            composable(Screen.Contactos.route) { ContactosScreen() }
-            composable(Screen.Chats.route) { ChatsScreen() }
+            composable(Screen.Novedades.route) { NovedadesScreen(onNavigateBack = { navController.popBackStack() }) }
+            composable(Screen.Servicios.route) { ServiciosScreen(onNavigateBack = { navController.popBackStack() }) }
+            composable(Screen.Contactos.route) { ContactosScreen(onNavigateBack = { navController.popBackStack() }) }
+            composable(Screen.Chats.route) { ChatsScreen(onNavigateBack = { navController.popBackStack() }) }
             composable(Screen.Alarmas.route) { 
                 com.calendarioazulpixel.ui.screens.AlarmasScreen(
                     onNavigateBack = { navController.popBackStack() },
@@ -203,10 +207,19 @@ fun AppNavigation(initialRoute: String? = null) {
                     onNavigateToConfig = { target -> navController.navigate("configurar_alarma/$target") }
                 )
             }
-            composable(Screen.Clima.route) { ClimaScreen() }
-            composable(Screen.Ayuda.route) { AyudaScreen() }
+            composable(Screen.Clima.route) { ClimaScreen(onNavigateBack = { navController.popBackStack() }) }
+            composable(Screen.Ayuda.route) { AyudaScreen(onNavigateBack = { navController.popBackStack() }) }
             composable(Screen.GestionInstitucional.route) { 
                 GestionInstitucionalScreen(onNavigateBack = { navController.popBackStack() }) 
+            }
+            composable(Screen.DesprendiblePago.route) { 
+                com.calendarioazulpixel.ui.screens.DesprendiblePagoScreen(onNavigateBack = { navController.popBackStack() }) 
+            }
+            composable(Screen.MasOpciones.route) {
+                com.calendarioazulpixel.ui.screens.home.MasOpcionesScreen(
+                    onNavigate = { ruta -> navController.navigate(ruta) },
+                    onNavigateBack = { navController.popBackStack() }
+                )
             }
             composable(Screen.Permutas.route) { com.calendarioazulpixel.ui.screens.PermutasScreen(onNavigate = { ruta -> navController.navigate(ruta) }, onNavigateBack = { navController.popBackStack() }) }
             composable(Screen.RegistroPermuta.route) { 
@@ -268,7 +281,7 @@ fun AppNavigation(initialRoute: String? = null) {
             composable(Screen.Configuracion.route) { 
                 ConfiguracionScreen(onNavigateBack = { navController.popBackStack() }) 
             }
-            composable(Screen.Administracion.route) { AdministracionScreen() }
+            composable(Screen.Administracion.route) { AdministracionScreen(onNavigateBack = { navController.popBackStack() }) }
             
             // Pantalla de configuración de accesos rápidos
             composable(Screen.PersonalizarAccesos.route) { 
