@@ -61,6 +61,7 @@ class PreferencesRepository(private val context: Context) {
         val ALARM_IDS_24_KEY = stringPreferencesKey("alarm_ids_24")
         val SHOW_CHARACTER_KEY = booleanPreferencesKey("show_character_enabled")
         val SELECTED_CHARACTER_KEY = stringPreferencesKey("selected_character")
+        val CONTACTOS_DATA_KEY = stringPreferencesKey("contactos_list_json")
         
         fun getAlarmNameKey(type: String) = stringPreferencesKey("${type}_alarm_name")
         fun getAlarmEnabledKey(type: String) = booleanPreferencesKey("${type}_alarm_enabled")
@@ -413,6 +414,98 @@ class PreferencesRepository(private val context: Context) {
         withContext(NonCancellable) {
             context.dataStore.edit { prefs ->
                 prefs[SELECTED_CHARACTER_KEY] = character
+            }
+        }
+    }
+
+    val contactosList: Flow<List<com.calendarioazulpixel.domain.model.ContactoItem>> = context.dataStore.data.map { prefs ->
+        val jsonStr = prefs[CONTACTOS_DATA_KEY] ?: "[]"
+        try {
+            val jsonArray = org.json.JSONArray(jsonStr)
+            val list = mutableListOf<com.calendarioazulpixel.domain.model.ContactoItem>()
+            for (i in 0 until jsonArray.length()) {
+                list.add(com.calendarioazulpixel.domain.model.ContactoItem.fromJson(jsonArray.getJSONObject(i)))
+            }
+            list
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun saveContacto(contacto: com.calendarioazulpixel.domain.model.ContactoItem) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                val jsonStr = prefs[CONTACTOS_DATA_KEY] ?: "[]"
+                val list = try {
+                    val jsonArray = org.json.JSONArray(jsonStr)
+                    val l = mutableListOf<com.calendarioazulpixel.domain.model.ContactoItem>()
+                    for (i in 0 until jsonArray.length()) {
+                        l.add(com.calendarioazulpixel.domain.model.ContactoItem.fromJson(jsonArray.getJSONObject(i)))
+                    }
+                    l
+                } catch (e: Exception) { mutableListOf() }
+
+                val existingIdx = list.indexOfFirst { it.id == contacto.id }
+                if (existingIdx >= 0) {
+                    list[existingIdx] = contacto
+                } else {
+                    list.add(contacto)
+                }
+
+                val newArray = org.json.JSONArray()
+                list.forEach { newArray.put(it.toJson()) }
+                prefs[CONTACTOS_DATA_KEY] = newArray.toString()
+            }
+        }
+    }
+
+    suspend fun removeContactoFromCategory(id: String, categoria: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                val jsonStr = prefs[CONTACTOS_DATA_KEY] ?: "[]"
+                val list = try {
+                    val jsonArray = org.json.JSONArray(jsonStr)
+                    val l = mutableListOf<com.calendarioazulpixel.domain.model.ContactoItem>()
+                    for (i in 0 until jsonArray.length()) {
+                        l.add(com.calendarioazulpixel.domain.model.ContactoItem.fromJson(jsonArray.getJSONObject(i)))
+                    }
+                    l
+                } catch (e: Exception) { mutableListOf() }
+
+                val idx = list.indexOfFirst { it.id == id }
+                if (idx >= 0) {
+                    val current = list[idx]
+                    val newCats = current.categorias - categoria
+                    if (newCats.isEmpty()) {
+                        list.removeAt(idx)
+                    } else {
+                        list[idx] = current.copy(categorias = newCats)
+                    }
+                    val newArray = org.json.JSONArray()
+                    list.forEach { newArray.put(it.toJson()) }
+                    prefs[CONTACTOS_DATA_KEY] = newArray.toString()
+                }
+            }
+        }
+    }
+
+    suspend fun deleteContacto(id: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                val jsonStr = prefs[CONTACTOS_DATA_KEY] ?: "[]"
+                val list = try {
+                    val jsonArray = org.json.JSONArray(jsonStr)
+                    val l = mutableListOf<com.calendarioazulpixel.domain.model.ContactoItem>()
+                    for (i in 0 until jsonArray.length()) {
+                        l.add(com.calendarioazulpixel.domain.model.ContactoItem.fromJson(jsonArray.getJSONObject(i)))
+                    }
+                    l
+                } catch (e: Exception) { mutableListOf() }
+
+                list.removeAll { it.id == id }
+                val newArray = org.json.JSONArray()
+                list.forEach { newArray.put(it.toJson()) }
+                prefs[CONTACTOS_DATA_KEY] = newArray.toString()
             }
         }
     }

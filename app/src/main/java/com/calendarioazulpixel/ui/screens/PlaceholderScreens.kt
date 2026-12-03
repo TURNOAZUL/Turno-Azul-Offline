@@ -53,11 +53,6 @@ fun ServiciosScreen(onNavigateBack: () -> Unit = {}) {
 }
 
 @Composable
-fun ContactosScreen(onNavigateBack: () -> Unit = {}) {
-    PlaceholderBaseScreen("Contactos", "Pantalla de Contactos en construcción...", onNavigateBack)
-}
-
-@Composable
 fun ChatsScreen(onNavigateBack: () -> Unit = {}) {
     PlaceholderBaseScreen("Chats", "Pantalla de Chats en construcción...", onNavigateBack)
 }
