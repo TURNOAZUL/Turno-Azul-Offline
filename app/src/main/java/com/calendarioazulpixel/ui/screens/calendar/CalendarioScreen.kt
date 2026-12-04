@@ -357,12 +357,12 @@ fun SelectedDayCard(
     compania: Compania,
     tipoTurno: TipoTurno
 ) {
-    val isDark = uiData.title.contains("NOCHE") || uiData.title.contains("LABORAL 24H") || uiData.title.contains("PRIMER TURNO")
+    val isDark = uiData.title.contains("NOCHE") || uiData.title.contains("LABORAL 24H") || uiData.title.contains("PRIMER TURNO") || uiData.title == "DISPONIBLE"
     val bgGradient = if (isDark) {
         val colors = when {
             uiData.title.contains("NOCHE") -> listOf(NightShiftBg1, NightShiftBg2, NightShiftBg3)
             uiData.title.contains("LABORAL 24H") -> listOf(Trabajo24Bg1, Trabajo24Bg3)
-            uiData.title.contains("PRIMER TURNO") -> listOf(Color(0xFF5B9BE8), BlueSecondary)
+            uiData.title.contains("PRIMER TURNO") || uiData.title == "DISPONIBLE" -> listOf(Color(0xFF5B9BE8), BlueSecondary)
             else -> listOf(uiData.bgColor, uiData.bgColor)
         }
         Brush.horizontalGradient(colors)

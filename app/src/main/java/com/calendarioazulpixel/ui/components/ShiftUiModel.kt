@@ -120,9 +120,9 @@ fun getShiftUiData(
                     }
 
                     if (isToday && turnoAyer == TurnoType.NOCHE && horaActual < 6) {
-                        // El guardián está saliendo del turno de Noche (Primer turno del día de 12:00 a 6:00)
+                        // El guardián está en disponibilidad (de 12:00 AM a 6:00 AM tras turno de Noche)
                         ShiftUiData(
-                            title = "PRIMER TURNO – EN SERVICIO", 
+                            title = "DISPONIBLE", 
                             icon = "🌙", 
                             bgColor = NightShiftBg1, 
                             textColor = Color.White, 

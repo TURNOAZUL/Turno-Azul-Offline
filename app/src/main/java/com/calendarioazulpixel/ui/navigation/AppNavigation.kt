@@ -79,6 +79,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     
     // Pantalla de configuración de accesos rápidos
     object PersonalizarAccesos : Screen("personalizar_accesos", "Personalizar Accesos")
+    object MapaEstablecimiento : Screen("mapa_establecimiento/{eronId}", "Mapa del Establecimiento")
+    object AdminUbicaciones : Screen("admin_ubicaciones", "Administración de Ubicaciones")
 }
 
 val itemsNav = listOf(
@@ -230,6 +232,9 @@ fun AppNavigation(initialRoute: String? = null) {
                     onNavigateToDepartamento = { depto ->
                         val enc = android.net.Uri.encode(depto)
                         navController.navigate("directorio_regional/$enc/departamento")
+                    },
+                    onNavigateToAdminUbicaciones = {
+                        navController.navigate("admin_ubicaciones")
                     }
                 ) 
             }
@@ -259,6 +264,21 @@ fun AppNavigation(initialRoute: String? = null) {
             ) { backStackEntry ->
                 val eronId = backStackEntry.arguments?.getString("eronId") ?: ""
                 com.calendarioazulpixel.ui.screens.FichaEstablecimientoScreen(
+                    eronId = eronId,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToMapa = { id ->
+                        navController.navigate("mapa_establecimiento/$id")
+                    }
+                )
+            }
+            composable(
+                route = "mapa_establecimiento/{eronId}",
+                arguments = listOf(
+                    navArgument("eronId") { type = NavType.StringType }
+                )
+            ) { backStackEntry ->
+                val eronId = backStackEntry.arguments?.getString("eronId") ?: ""
+                com.calendarioazulpixel.ui.screens.MapaEstablecimientoScreen(
                     eronId = eronId,
                     onNavigateBack = { navController.popBackStack() }
                 )
@@ -329,7 +349,17 @@ fun AppNavigation(initialRoute: String? = null) {
             composable(Screen.Configuracion.route) { 
                 ConfiguracionScreen(onNavigateBack = { navController.popBackStack() }) 
             }
-            composable(Screen.Administracion.route) { AdministracionScreen(onNavigateBack = { navController.popBackStack() }) }
+            composable(Screen.Administracion.route) { 
+                AdministracionScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigate = { route -> navController.navigate(route) }
+                ) 
+            }
+            composable("admin_ubicaciones") {
+                com.calendarioazulpixel.ui.screens.AdminUbicacionesScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
             
             // Pantalla de configuración de accesos rápidos
             composable(Screen.PersonalizarAccesos.route) { 

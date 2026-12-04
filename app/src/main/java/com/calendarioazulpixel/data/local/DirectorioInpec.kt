@@ -22,7 +22,11 @@ data class EstablecimientoEron(
     val latitud: Double? = null,
     val longitud: Double? = null,
     val estadoVerificacion: String = "A - Verificado fuente oficial actual",
-    val fuenteVerificacion: String = "INPEC / MinJusticia Portal Oficial (2024)"
+    val fuenteVerificacion: String = "INPEC / MinJusticia Portal Oficial (2024)",
+    val estadoUbicacion: String = "PENDIENTE_VERIFICACION",
+    val esUbicacionVerificada: Boolean = false,
+    val fechaVerificacion: String? = null,
+    val adminVerificador: String? = null
 )
 
 fun String.normalizeForSearch(): String {
@@ -65,7 +69,7 @@ object DirectorioInpec {
         // REGIONAL OCCIDENTAL
         EstablecimientoEron("val_jamundi", "CPAMSCAS Jamundí", "Jamundí", "Valle del Cauca", "Regional Occidental", listOf("Jamundí", "Cárcel de Jamundí", "Complejo Jamundí"), "CPAMSCAS", "Km 18 Vía Cali - Jamundí, Jamundí", "(602) 5183000", "direccion.jamundi@inpec.gov.co", "https://www.inpec.gov.co", 3.2683, -76.5392),
         EstablecimientoEron("val_palmira", "EPAMSCAS Palmira", "Palmira", "Valle del Cauca", "Regional Occidental", listOf("Palmira", "Cárcel de Palmira"), "EPAMSCAS", "Vía Tienda Nueva, Palmira", "(602) 2751000", "direccion.palmira@inpec.gov.co", "https://www.inpec.gov.co"),
-        EstablecimientoEron("val_cali", "EPMSC Cali - Villahermosa", "Cali", "Valle del Cauca", "Regional Occidental", listOf("Villahermosa", "Cárcel Villahermosa", "Villahermosa Cali", "Cárcel de Cali"), "EPMSC", "Calle 25 # 12 - 00, Barrio Villahermosa, Cali", "(602) 4851000", "direccion.cali@inpec.gov.co", "https://www.inpec.gov.co", 3.4428, -76.5183),
+        EstablecimientoEron("val_cali", "EPMSC Cali - Villahermosa", "Cali", "Valle del Cauca", "Regional Occidental", listOf("Villahermosa", "Cárcel Villahermosa", "Villahermosa Cali", "Cárcel de Cali"), "EPMSC", "Calle 31B # 73B - 38, Villanueva, Cali, Valle del Cauca, Colombia", "(602) 4851000", "direccion.cali@inpec.gov.co", "https://www.inpec.gov.co", 3.442750, -76.518330, estadoUbicacion = "VERIFICADA", esUbicacionVerificada = true, fechaVerificacion = "29/11/2026", adminVerificador = "edgar.mejia@inpec.gov.co"),
         EstablecimientoEron("val_buga", "EPMSC Buga", "Buga", "Valle del Cauca", "Regional Occidental", listOf("Buga", "Cárcel de Buga"), "EPMSC", "Carrera 15 # 1 - 20, Buga", "", "", "https://www.inpec.gov.co"),
         EstablecimientoEron("val_cartago", "EPMSC Cartago", "Cartago", "Valle del Cauca", "Regional Occidental", listOf("Cartago", "Cárcel de Cartago"), "EPMSC", "Calle 10 # 3 - 45, Cartago", "", "", "https://www.inpec.gov.co"),
         EstablecimientoEron("val_tulua", "EPMSC Tuluá", "Tuluá", "Valle del Cauca", "Regional Occidental", listOf("Tuluá", "Tulua", "Cárcel de Tuluá"), "EPMSC", "Carrera 28 # 22 - 10, Tuluá", "", "", "https://www.inpec.gov.co"),

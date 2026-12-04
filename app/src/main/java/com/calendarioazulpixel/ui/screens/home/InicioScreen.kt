@@ -342,7 +342,7 @@ fun TuTurnoDeHoySection(uiData: ShiftUiData, todayMillis: Long) {
                         when {
                             uiData.title.contains("NOCHE") -> Brush.horizontalGradient(colors = listOf(NightShiftBg1, NightShiftBg2, NightShiftBg3))
                             uiData.title.contains("LABORAL 24H") -> Brush.horizontalGradient(colors = listOf(Trabajo24Bg1, Trabajo24Bg3))
-                            uiData.title.contains("PRIMER TURNO") -> Brush.horizontalGradient(colors = listOf(Color(0xFF5B9BE8), BlueSecondary))
+                            uiData.title.contains("PRIMER TURNO") || uiData.title == "DISPONIBLE" -> Brush.horizontalGradient(colors = listOf(Color(0xFF5B9BE8), BlueSecondary))
                             else -> Brush.horizontalGradient(colors = listOf(uiData.bgColor, uiData.bgColor))
                         }
                     )
@@ -366,11 +366,11 @@ fun TuTurnoDeHoySection(uiData: ShiftUiData, todayMillis: Long) {
                             }
                         } else {
                             val is12H = uiData.title == "DÍA" || uiData.title == "NOCHE"
-                            val isPrimerTurno = uiData.title.contains("PRIMER TURNO")
+                            val isPrimerTurno = uiData.title.contains("PRIMER TURNO") || uiData.title == "DISPONIBLE"
                             val displayTitle = if (is12H && uiData.subturnoPrefix.isNotEmpty()) "${uiData.subturnoPrefix}${uiData.title}" else if (uiData.subturnoPrefix.isNotEmpty()) "${uiData.subturnoPrefix}\n${uiData.title}" else uiData.title
                             
                             val fs = when {
-                                isPrimerTurno -> 20.sp
+                                isPrimerTurno -> 22.sp
                                 is12H -> 20.sp
                                 else -> 32.sp
                             }
@@ -503,59 +503,110 @@ fun AccesosRapidosSection(
     
     val itemsMostrar = mutableListOf<AppFeature>().apply {
         addAll(safeAccesos)
-        add(AppFeature("more_action", "+ Más", Icons.Default.Add, "more_action"))
+        add(AppFeature("more_action", "Más", Icons.Default.Add, "more_action"))
     }
 
     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
         itemsMostrar.chunked(2).forEach { fila ->
-            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 fila.forEach { feature ->
                     val isMoreAction = feature.id == "more_action"
-                    val backgroundColor = if (isMoreAction) Color(0xFF5B9BE8) else SurfaceWhite
-                    val iconColor = BluePrimary
-                    val textColor = if (isMoreAction) Color.White else BluePrimary
 
-                    Box(
-                        modifier = Modifier.weight(1f),
-                        contentAlignment = if (isMoreAction) Alignment.CenterEnd else Alignment.Center
-                    ) {
+                    if (isMoreAction) {
+                        // BOTÓN "+ MÁS" CON DEGRADADO AZUL Y ELEMENTOS CENTRADOS
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { onShowMore() },
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.Transparent,
+                            shadowElevation = 2.dp
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        brush = Brush.horizontalGradient(
+                                            colors = listOf(Color(0xFF083474), Color(0xFF25BCE5))
+                                        )
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Más",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        // BOTÓN ESTÁNDAR DE ACCESO RÁPIDO CON ICONO A LA IZQUIERDA Y TEXTO ALINEADO
                         Card(
                             modifier = Modifier
-                                .fillMaxWidth(if (isMoreAction) 0.6f else 1f)
-                                .clickable { 
-                                    if (isMoreAction) onShowMore() else onNavigate(feature.route) 
-                                },
-                            shape = RoundedCornerShape(if (isMoreAction) 12.dp else 16.dp),
-                            colors = CardDefaults.cardColors(containerColor = backgroundColor),
-                            elevation = CardDefaults.cardElevation(defaultElevation = if (isMoreAction) 0.dp else 2.dp)
+                                .weight(1f)
+                                .height(56.dp)
+                                .clickable { onNavigate(feature.route) },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(vertical = if (isMoreAction) 10.dp else 14.dp, horizontal = 8.dp).fillMaxWidth(), 
-                                horizontalArrangement = Arrangement.Center, 
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (isMoreAction) {
-                                    Text(text = "+ Más", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textColor)
-                                } else {
-                                    Icon(imageVector = feature.icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(22.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(text = feature.title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = textColor)
-                                    
-                                    if (feature.id == "permutas" && globalUnreadCount > 0) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .size(18.dp)
-                                                .background(Color.Red, CircleShape),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = if (globalUnreadCount > 99) "99+" else globalUnreadCount.toString(),
-                                                color = Color.White,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
+                                Icon(
+                                    imageVector = feature.icon,
+                                    contentDescription = null,
+                                    tint = BluePrimary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = feature.title,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = BluePrimary,
+                                    maxLines = 2,
+                                    lineHeight = 15.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+
+                                if (feature.id == "permutas" && globalUnreadCount > 0) {
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .background(Color.Red, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (globalUnreadCount > 99) "99+" else globalUnreadCount.toString(),
+                                            color = Color.White,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
                                 }
                             }

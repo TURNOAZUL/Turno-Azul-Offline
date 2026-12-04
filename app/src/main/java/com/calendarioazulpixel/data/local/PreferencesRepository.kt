@@ -17,6 +17,9 @@ class PreferencesRepository(private val context: Context) {
         val ACCESOS_RAPIDOS_KEY = stringPreferencesKey("accesos_rapidos")
         const val DEFAULT_SHORTCUTS = "compensatorios,alarmas,contactos,novedades,chats"
 
+        // Clave para ubicaciones verificadas GPS
+        val UBICACIONES_VERIFICADAS_KEY = stringPreferencesKey("ubicaciones_verificadas_json")
+
         // Tipo de turno activo
         val TIPO_TURNO_ACTIVO_KEY = stringPreferencesKey("tipo_turno_activo")
 
@@ -662,4 +665,92 @@ class PreferencesRepository(private val context: Context) {
             }
         }
     }
+
+    // =========================================================================
+    // ADMINISTRACIÓN DE UBICACIONES GPS Y VERIFICACIÓN
+    // =========================================================================
+
+    val ubicacionesOverridesFlow: Flow<Map<String, UbicacionOverrideData>> = context.dataStore.data.map { prefs ->
+        val jsonStr = prefs[UBICACIONES_VERIFICADAS_KEY] ?: "{}"
+        try {
+            val json = org.json.JSONObject(jsonStr)
+            val result = mutableMapOf<String, UbicacionOverrideData>()
+            val keys = json.keys()
+            while (keys.hasNext()) {
+                val eronId = keys.next()
+                val item = json.optJSONObject(eronId)
+                if (item != null) {
+                    val lat = if (item.has("latitud") && !item.isNull("latitud")) item.getDouble("latitud") else null
+                    val lng = if (item.has("longitud") && !item.isNull("longitud")) item.getDouble("longitud") else null
+                    val dir = if (item.has("direccion") && !item.isNull("direccion")) item.getString("direccion") else null
+                    val estado = item.optString("estadoUbicacion", "PENDIENTE_VERIFICACION")
+                    val esVer = item.optBoolean("esUbicacionVerificada", estado == "VERIFICADA")
+                    val fecha = if (item.has("fechaVerificacion") && !item.isNull("fechaVerificacion")) item.getString("fechaVerificacion") else null
+                    val admin = if (item.has("adminVerificador") && !item.isNull("adminVerificador")) item.getString("adminVerificador") else null
+                    result[eronId] = UbicacionOverrideData(lat, lng, dir, estado, esVer, fecha, admin)
+                }
+            }
+            result
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    suspend fun saveUbicacionEstablecimiento(
+        eronId: String,
+        latitud: Double?,
+        longitud: Double?,
+        estadoUbicacion: String,
+        esUbicacionVerificada: Boolean,
+        fechaVerificacion: String?,
+        adminVerificador: String?,
+        direccion: String? = null
+    ) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                val currentJsonStr = prefs[UBICACIONES_VERIFICADAS_KEY] ?: "{}"
+                val json = try {
+                    org.json.JSONObject(currentJsonStr)
+                } catch (e: Exception) {
+                    org.json.JSONObject()
+                }
+
+                val item = org.json.JSONObject()
+                if (latitud != null) item.put("latitud", latitud) else item.put("latitud", org.json.JSONObject.NULL)
+                if (longitud != null) item.put("longitud", longitud) else item.put("longitud", org.json.JSONObject.NULL)
+                if (!direccion.isNullOrBlank()) item.put("direccion", direccion) else item.put("direccion", org.json.JSONObject.NULL)
+                item.put("estadoUbicacion", estadoUbicacion)
+                item.put("esUbicacionVerificada", esUbicacionVerificada)
+                if (fechaVerificacion != null) item.put("fechaVerificacion", fechaVerificacion) else item.put("fechaVerificacion", org.json.JSONObject.NULL)
+                if (adminVerificador != null) item.put("adminVerificador", adminVerificador) else item.put("adminVerificador", org.json.JSONObject.NULL)
+
+                json.put(eronId, item)
+                prefs[UBICACIONES_VERIFICADAS_KEY] = json.toString()
+            }
+        }
+    }
 }
+
+data class UbicacionOverrideData(
+    val latitud: Double?,
+    val longitud: Double?,
+    val direccion: String?,
+    val estadoUbicacion: String,
+    val esUbicacionVerificada: Boolean,
+    val fechaVerificacion: String?,
+    val adminVerificador: String?
+)
+
+fun EstablecimientoEron.applyOverride(override: UbicacionOverrideData?): EstablecimientoEron {
+    if (override == null) return this
+    return this.copy(
+        direccion = override.direccion ?: this.direccion,
+        latitud = override.latitud ?: this.latitud,
+        longitud = override.longitud ?: this.longitud,
+        estadoUbicacion = override.estadoUbicacion,
+        esUbicacionVerificada = override.esUbicacionVerificada,
+        fechaVerificacion = override.fechaVerificacion ?: this.fechaVerificacion,
+        adminVerificador = override.adminVerificador ?: this.adminVerificador
+    )
+}
+
