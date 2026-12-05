@@ -29,8 +29,7 @@ import com.calendarioazulpixel.domain.model.AppFeature
 import com.calendarioazulpixel.domain.model.FeatureCatalog
 import com.calendarioazulpixel.domain.usecase.Compania
 import com.calendarioazulpixel.domain.usecase.TipoTurno
-import com.calendarioazulpixel.ui.components.ShiftUiData
-import com.calendarioazulpixel.ui.components.getShiftUiData
+import com.calendarioazulpixel.ui.components.*
 import com.calendarioazulpixel.ui.navigation.Screen
 import com.calendarioazulpixel.ui.theme.*
 import java.text.SimpleDateFormat
@@ -69,6 +68,9 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
         onDispose { listener.remove() }
     }
     val preferencesRepository = remember { PreferencesRepository(context) }
+    
+    val perfilAvatarTipo by preferencesRepository.perfilAvatarTipo.collectAsState(initial = "ESCUDO")
+    val perfilAvatarPath by preferencesRepository.perfilAvatarPath.collectAsState(initial = "")
     
     // Configuración de Accesos Rápidos
     val savedShortcutsIds by preferencesRepository.shortcuts.collectAsState(initial = emptyList())
@@ -165,7 +167,7 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 16.dp) 
         ) {
-            HeaderSection()
+            HeaderSection(avatarTipo = perfilAvatarTipo, avatarPath = perfilAvatarPath)
             Spacer(modifier = Modifier.height(16.dp)) 
             CompaniaIndicador(compania = compania, tipoTurno = tipoTurno)
             Spacer(modifier = Modifier.height(8.dp)) 
@@ -188,7 +190,7 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
 }
 
 @Composable
-fun HeaderSection() {
+fun HeaderSection(avatarTipo: String, avatarPath: String) {
     val context = LocalContext.current
     val connectivityObserver = remember { com.calendarioazulpixel.util.NetworkConnectivityObserver(context) }
     val status by connectivityObserver.observe().collectAsState(initial = com.calendarioazulpixel.util.ConnectivityStatus.Available)
@@ -206,20 +208,14 @@ fun HeaderSection() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(CircleShape)
-                        .background(BluePrimary),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = "Avatar",
-                        tint = Color.White,
-                        modifier = Modifier.size(48.dp)
-                    )
-                }
+                ProfileAvatarImage(
+                    avatarTipo = avatarTipo,
+                    avatarPath = avatarPath,
+                    modifier = Modifier.size(72.dp),
+                    backgroundColor = BlueLight,
+                    borderWidth = 2.5.dp,
+                    borderColor = Color.White
+                )
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {

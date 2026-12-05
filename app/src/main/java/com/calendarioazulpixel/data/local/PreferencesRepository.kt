@@ -56,6 +56,8 @@ class PreferencesRepository(private val context: Context) {
         val PERFIL_NOMBRE_KEY = stringPreferencesKey("perfil_nombre")
         val PERFIL_GRADO_KEY = stringPreferencesKey("perfil_grado")
         val PERFIL_ESTABLECIMIENTO_KEY = stringPreferencesKey("perfil_establecimiento")
+        val PERFIL_AVATAR_TIPO_KEY = stringPreferencesKey("perfil_avatar_tipo")
+        val PERFIL_AVATAR_PATH_KEY = stringPreferencesKey("perfil_avatar_path")
         
         // Claves para Alarmas
         val TIME_FORMAT_24H_KEY = booleanPreferencesKey("time_format_24h")
@@ -139,6 +141,8 @@ class PreferencesRepository(private val context: Context) {
     val perfilNombre: Flow<String> = context.dataStore.data.map { it[PERFIL_NOMBRE_KEY] ?: "" }
     val perfilGrado: Flow<String> = context.dataStore.data.map { it[PERFIL_GRADO_KEY] ?: "" }
     val perfilEstablecimiento: Flow<String> = context.dataStore.data.map { it[PERFIL_ESTABLECIMIENTO_KEY] ?: "" }
+    val perfilAvatarTipo: Flow<String> = context.dataStore.data.map { it[PERFIL_AVATAR_TIPO_KEY] ?: "ESCUDO" }
+    val perfilAvatarPath: Flow<String> = context.dataStore.data.map { it[PERFIL_AVATAR_PATH_KEY] ?: "" }
 
     // Guardar datos del Perfil
     suspend fun savePerfil(nombre: String, grado: String, establecimiento: String) {
@@ -147,6 +151,16 @@ class PreferencesRepository(private val context: Context) {
                 prefs[PERFIL_NOMBRE_KEY] = nombre
                 prefs[PERFIL_GRADO_KEY] = grado
                 prefs[PERFIL_ESTABLECIMIENTO_KEY] = establecimiento
+            }
+        }
+    }
+
+    // Guardar avatar del Perfil
+    suspend fun savePerfilAvatar(tipo: String, path: String = "") {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[PERFIL_AVATAR_TIPO_KEY] = tipo
+                prefs[PERFIL_AVATAR_PATH_KEY] = path
             }
         }
     }
