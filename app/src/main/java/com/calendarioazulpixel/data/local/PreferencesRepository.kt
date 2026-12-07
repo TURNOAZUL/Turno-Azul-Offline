@@ -52,10 +52,14 @@ class PreferencesRepository(private val context: Context) {
         // Clave para tamaño de pantalla
         val SCREEN_SIZE_KEY = stringPreferencesKey("screen_size_config")
 
+        // Clave para tema de la aplicación
+        val THEME_MODE_KEY = stringPreferencesKey("theme_mode_config")
+
         // Claves para el Perfil
         val PERFIL_NOMBRE_KEY = stringPreferencesKey("perfil_nombre")
         val PERFIL_GRADO_KEY = stringPreferencesKey("perfil_grado")
         val PERFIL_ESTABLECIMIENTO_KEY = stringPreferencesKey("perfil_establecimiento")
+        val PERFIL_CELULAR_KEY = stringPreferencesKey("perfil_celular")
         val PERFIL_AVATAR_TIPO_KEY = stringPreferencesKey("perfil_avatar_tipo")
         val PERFIL_AVATAR_PATH_KEY = stringPreferencesKey("perfil_avatar_path")
         
@@ -137,10 +141,23 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    // Leer la configuración del tema de la app
+    val themeMode: Flow<String> = context.dataStore.data.map { it[THEME_MODE_KEY] ?: "LIGHT" }
+
+    // Guardar el tema de la app
+    suspend fun saveThemeMode(mode: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[THEME_MODE_KEY] = mode
+            }
+        }
+    }
+
     // Leer datos del Perfil
     val perfilNombre: Flow<String> = context.dataStore.data.map { it[PERFIL_NOMBRE_KEY] ?: "" }
     val perfilGrado: Flow<String> = context.dataStore.data.map { it[PERFIL_GRADO_KEY] ?: "" }
     val perfilEstablecimiento: Flow<String> = context.dataStore.data.map { it[PERFIL_ESTABLECIMIENTO_KEY] ?: "" }
+    val perfilCelular: Flow<String> = context.dataStore.data.map { it[PERFIL_CELULAR_KEY] ?: "" }
     val perfilAvatarTipo: Flow<String> = context.dataStore.data.map { it[PERFIL_AVATAR_TIPO_KEY] ?: "ESCUDO" }
     val perfilAvatarPath: Flow<String> = context.dataStore.data.map { it[PERFIL_AVATAR_PATH_KEY] ?: "" }
 
@@ -151,6 +168,15 @@ class PreferencesRepository(private val context: Context) {
                 prefs[PERFIL_NOMBRE_KEY] = nombre
                 prefs[PERFIL_GRADO_KEY] = grado
                 prefs[PERFIL_ESTABLECIMIENTO_KEY] = establecimiento
+            }
+        }
+    }
+
+    // Guardar celular del Perfil
+    suspend fun savePerfilCelular(celular: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[PERFIL_CELULAR_KEY] = celular
             }
         }
     }

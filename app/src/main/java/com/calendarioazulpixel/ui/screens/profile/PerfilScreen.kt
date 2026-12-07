@@ -28,22 +28,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.calendarioazulpixel.data.local.PreferencesRepository
-import com.calendarioazulpixel.ui.components.AvatarOption
 import com.calendarioazulpixel.ui.components.AvatarSelectionDialog
 import com.calendarioazulpixel.ui.components.ProfileAvatarCropDialog
 import com.calendarioazulpixel.ui.components.ProfileAvatarImage
 import com.calendarioazulpixel.ui.components.loadBitmapFromUri
-import com.calendarioazulpixel.ui.theme.*
-import com.google.firebase.auth.FirebaseAuth
+import com.calendarioazulpixel.ui.theme.BlueLight
+import com.calendarioazulpixel.ui.theme.BluePrimary
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PerfilScreen(onSignOut: () -> Unit) {
+fun PerfilScreen(
+    onNavigateToMiCuenta: () -> Unit = {},
+    onNavigateToMisPreferencias: () -> Unit = {},
+    onNavigateToSeguridad: () -> Unit = {},
+    onNavigateToAcercaDe: () -> Unit = {}
+) {
     val context = LocalContext.current
     val preferencesRepository = remember { PreferencesRepository(context) }
     val scope = rememberCoroutineScope()
 
+    // Datos persistentes del perfil
     val savedNombre by preferencesRepository.perfilNombre.collectAsState(initial = null)
     val savedGrado by preferencesRepository.perfilGrado.collectAsState(initial = null)
     val savedEstablecimiento by preferencesRepository.perfilEstablecimiento.collectAsState(initial = null)
@@ -56,10 +61,10 @@ fun PerfilScreen(onSignOut: () -> Unit) {
     var establecimiento by remember { mutableStateOf("") }
     var dataInitialized by remember { mutableStateOf(false) }
 
+    // Hojas y diálogos de foto
     var showPhotoOptionsMenu by remember { mutableStateOf(false) }
     var showAvatarSelectionDialog by remember { mutableStateOf(false) }
     var showConfirmDeletePhotoDialog by remember { mutableStateOf(false) }
-    var showLogoutDialog by remember { mutableStateOf(false) }
 
     var selectedBitmapForCrop by remember { mutableStateOf<Bitmap?>(null) }
 
@@ -86,16 +91,14 @@ fun PerfilScreen(onSignOut: () -> Unit) {
     }
 
     val textFieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = Color(0xFF111111),
-        unfocusedTextColor = Color(0xFF111111),
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
         focusedLabelColor = BluePrimary,
-        unfocusedLabelColor = Color(0xFF555555),
+        unfocusedLabelColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
         focusedBorderColor = BluePrimary,
         unfocusedBorderColor = Color(0xFFBDBDBD),
-        focusedPlaceholderColor = Color(0xFF757575),
-        unfocusedPlaceholderColor = Color(0xFF757575),
-        focusedContainerColor = Color.White,
-        unfocusedContainerColor = Color.White
+        focusedContainerColor = MaterialTheme.colorScheme.surface,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surface
     )
 
     Scaffold(
@@ -109,7 +112,7 @@ fun PerfilScreen(onSignOut: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(BackgroundLight)
+                .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -132,7 +135,7 @@ fun PerfilScreen(onSignOut: () -> Unit) {
                     borderColor = Color.White
                 )
 
-                // Botón con icono de cámara en la esquina inferior derecha
+                // Botón con icono de cámara
                 Box(
                     modifier = Modifier
                         .size(38.dp)
@@ -151,22 +154,22 @@ fun PerfilScreen(onSignOut: () -> Unit) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // Campos Editables con alta legibilidad
+            // Campos Editables de Datos Personales
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(44.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(BlueLight),
                             contentAlignment = Alignment.Center
@@ -184,11 +187,11 @@ fun PerfilScreen(onSignOut: () -> Unit) {
                             colors = textFieldColors
                         )
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(44.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(BlueLight),
                             contentAlignment = Alignment.Center
@@ -206,11 +209,11 @@ fun PerfilScreen(onSignOut: () -> Unit) {
                             colors = textFieldColors
                         )
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(44.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(BlueLight),
                             contentAlignment = Alignment.Center
@@ -228,7 +231,7 @@ fun PerfilScreen(onSignOut: () -> Unit) {
                             colors = textFieldColors
                         )
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     Button(
                         onClick = {
                             scope.launch {
@@ -238,74 +241,83 @@ fun PerfilScreen(onSignOut: () -> Unit) {
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp),
+                            .height(48.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
                     ) {
                         Icon(Icons.Default.Save, contentDescription = null, tint = Color.White)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Guardar cambios", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("Guardar cambios", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Secciones visuales
+            // SECCIÓN AJUSTES: ÚNICAMENTE LOS 4 BOTONES PRINCIPALES INDEPENDIENTES
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Text(
                     text = "Ajustes",
                     fontWeight = FontWeight.Bold,
                     color = BluePrimary,
                     fontSize = 16.sp,
-                    modifier = Modifier.padding(bottom = 8.dp, start = 8.dp)
+                    modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
                 )
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column {
-                        ProfileSectionItem(icon = Icons.Default.AccountCircle, title = "Mi cuenta")
-                        HorizontalDivider(color = BackgroundLight)
-                        ProfileSectionItem(icon = Icons.Default.Tune, title = "Mis preferencias")
-                        HorizontalDivider(color = BackgroundLight)
-                        ProfileSectionItem(icon = Icons.Default.Lock, title = "Seguridad")
-                        HorizontalDivider(color = BackgroundLight)
-                        ProfileSectionItem(icon = Icons.Default.Info, title = "Acerca de Turno Azul")
+                        // 1. Mi cuenta
+                        MainNavigationItem(
+                            icon = Icons.Default.AccountCircle,
+                            title = "Mi cuenta",
+                            description = "Correo, celular, eliminar cuenta y cerrar sesión",
+                            onClick = onNavigateToMiCuenta
+                        )
+                        MainItemDivider()
+
+                        // 2. Mis preferencias
+                        MainNavigationItem(
+                            icon = Icons.Default.Tune,
+                            title = "Mis preferencias",
+                            description = "Temas y personalización de pantalla",
+                            onClick = onNavigateToMisPreferencias
+                        )
+                        MainItemDivider()
+
+                        // 3. Seguridad
+                        MainNavigationItem(
+                            icon = Icons.Default.Lock,
+                            title = "Seguridad",
+                            description = "Cambiar contraseña",
+                            onClick = onNavigateToSeguridad
+                        )
+                        MainItemDivider()
+
+                        // 4. Acerca de Turno Azul
+                        MainNavigationItem(
+                            icon = Icons.Default.Info,
+                            title = "Acerca de Turno Azul",
+                            description = "Información, manual, políticas y soporte",
+                            onClick = onNavigateToAcercaDe
+                        )
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(32.dp))
-
-            // Cerrar sesión
-            Button(
-                onClick = { showLogoutDialog = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .height(56.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFEBEE)),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
-            ) {
-                Icon(Icons.Default.Logout, contentDescription = null, tint = Color(0xFFD32F2F))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Cerrar sesión", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFD32F2F))
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
         }
 
-        // Menú de opciones de la cámara (EDITAR FOTO, ELEGIR AVATAR, ELIMINAR FOTO)
+        // ==================== DIÁLOGOS DE FOTO DE PERFIL ====================
         if (showPhotoOptionsMenu) {
             ModalBottomSheet(
                 onDismissRequest = { showPhotoOptionsMenu = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = Color.White,
+                containerColor = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
             ) {
                 Column(
@@ -321,7 +333,6 @@ fun PerfilScreen(onSignOut: () -> Unit) {
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
 
-                    // Opción 1: EDITAR FOTO
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -344,14 +355,13 @@ fun PerfilScreen(onSignOut: () -> Unit) {
                         }
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
-                            Text("EDITAR FOTO", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TextPrimary)
-                            Text("Seleccionar de la galería y recortar", fontSize = 12.sp, color = TextSecondary)
+                            Text("EDITAR FOTO", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Seleccionar de la galería y recortar", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                         }
                     }
 
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = Color(0xFFEEEEEE))
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
 
-                    // Opción 2: ELEGIR AVATAR
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -374,14 +384,13 @@ fun PerfilScreen(onSignOut: () -> Unit) {
                         }
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
-                            Text("ELEGIR AVATAR", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TextPrimary)
-                            Text("Seleccionar entre los 5 avatares oficiales", fontSize = 12.sp, color = TextSecondary)
+                            Text("ELEGIR AVATAR", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Seleccionar entre los 5 avatares oficiales", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                         }
                     }
 
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = Color(0xFFEEEEEE))
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
 
-                    // Opción 3: ELIMINAR FOTO
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -405,7 +414,7 @@ fun PerfilScreen(onSignOut: () -> Unit) {
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
                             Text("ELIMINAR FOTO", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFFD32F2F))
-                            Text("Restaurar el escudo azul predeterminado", fontSize = 12.sp, color = TextSecondary)
+                            Text("Restaurar el escudo azul predeterminado", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                         }
                     }
 
@@ -414,7 +423,6 @@ fun PerfilScreen(onSignOut: () -> Unit) {
             }
         }
 
-        // Diálogo de recorte de imagen seleccionada de la galería
         selectedBitmapForCrop?.let { bitmap ->
             ProfileAvatarCropDialog(
                 bitmap = bitmap,
@@ -429,7 +437,6 @@ fun PerfilScreen(onSignOut: () -> Unit) {
             )
         }
 
-        // Diálogo de selección de los 5 avatares oficiales
         if (showAvatarSelectionDialog) {
             AvatarSelectionDialog(
                 currentTipo = perfilAvatarTipo,
@@ -444,19 +451,18 @@ fun PerfilScreen(onSignOut: () -> Unit) {
             )
         }
 
-        // Diálogo de confirmación para eliminar foto
         if (showConfirmDeletePhotoDialog) {
             AlertDialog(
                 onDismissRequest = { showConfirmDeletePhotoDialog = false },
                 title = { Text("Eliminar foto de perfil", fontWeight = FontWeight.Bold) },
-                text = { Text("¿Deseas eliminar tu foto actual? Se restaurará el escudo azul como avatar predeterminado de Turno Azul.") },
+                text = { Text("¿Deseas eliminar tu foto actual? Se restaurará el escudo oficial de Turno Azul como avatar predeterminado.") },
                 confirmButton = {
                     TextButton(
                         onClick = {
                             scope.launch {
                                 preferencesRepository.savePerfilAvatar("ESCUDO", "")
                                 showConfirmDeletePhotoDialog = false
-                                Toast.makeText(context, "Foto eliminada. Escudo azul restablecido.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Foto eliminada. Escudo de Turno Azul restablecido.", Toast.LENGTH_SHORT).show()
                             }
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFD32F2F))
@@ -471,56 +477,60 @@ fun PerfilScreen(onSignOut: () -> Unit) {
                 }
             )
         }
-
-        // Diálogo de cerrar sesión
-        if (showLogoutDialog) {
-            AlertDialog(
-                onDismissRequest = { showLogoutDialog = false },
-                title = { Text("Cerrar sesión", fontWeight = FontWeight.Bold) },
-                text = { Text("¿Deseas cerrar sesión en Turno Azul? Tendrás que volver a ingresar tu correo y contraseña la próxima vez.") },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            FirebaseAuth.getInstance().signOut()
-                            showLogoutDialog = false
-                            onSignOut()
-                        },
-                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFD32F2F))
-                    ) {
-                        Text("Cerrar sesión", fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showLogoutDialog = false }) {
-                        Text("Cancelar", color = BluePrimary)
-                    }
-                }
-            )
-        }
     }
 }
 
 @Composable
-fun ProfileSectionItem(icon: ImageVector, title: String) {
-    val context = LocalContext.current
+private fun MainNavigationItem(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    onClick: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { Toast.makeText(context, "Sección: $title", Toast.LENGTH_SHORT).show() }
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(42.dp)
                 .clip(CircleShape)
                 .background(BlueLight),
             contentAlignment = Alignment.Center
         ) {
-            Icon(imageVector = icon, contentDescription = null, tint = BluePrimary)
+            Icon(imageVector = icon, contentDescription = null, tint = BluePrimary, modifier = Modifier.size(22.dp))
         }
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(text = title, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium, color = TextPrimary, fontSize = 15.sp)
-        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = TextSecondary.copy(alpha = 0.5f))
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = description,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            )
+        }
+        Icon(
+            imageVector = Icons.Default.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+            modifier = Modifier.size(22.dp)
+        )
     }
+}
+
+@Composable
+private fun MainItemDivider() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+        modifier = Modifier.padding(horizontal = 16.dp)
+    )
 }

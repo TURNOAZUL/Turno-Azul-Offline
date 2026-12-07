@@ -29,6 +29,14 @@ import com.calendarioazulpixel.ui.screens.*
 import com.calendarioazulpixel.ui.screens.calendar.CalendarioScreen
 import com.calendarioazulpixel.ui.screens.home.InicioScreen
 import com.calendarioazulpixel.ui.screens.profile.PerfilScreen
+import com.calendarioazulpixel.ui.screens.profile.TemasScreen
+import com.calendarioazulpixel.ui.screens.profile.MiCuentaScreen
+import com.calendarioazulpixel.ui.screens.profile.MisPreferenciasScreen
+import com.calendarioazulpixel.ui.screens.profile.SeguridadScreen
+import com.calendarioazulpixel.ui.screens.profile.AcercaDeScreen
+import com.calendarioazulpixel.ui.screens.profile.CentroAtencionScreen
+import com.calendarioazulpixel.ui.screens.profile.ContactarSoporteScreen
+import com.calendarioazulpixel.ui.screens.profile.BuzonSugerenciasScreen
 import com.calendarioazulpixel.ui.screens.shifts.MisTurnosScreen
 import com.calendarioazulpixel.ui.theme.BluePrimary
 import com.calendarioazulpixel.ui.theme.BlueSecondary
@@ -77,8 +85,16 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
         }
     }
     
-    // Pantalla de configuración de accesos rápidos
+    // Pantallas del Módulo Mi Perfil
     object PersonalizarAccesos : Screen("personalizar_accesos", "Personalizar Accesos")
+    object Temas : Screen("temas", "Temas")
+    object MiCuenta : Screen("mi_cuenta", "Mi cuenta")
+    object MisPreferencias : Screen("mis_preferencias", "Mis preferencias")
+    object SeguridadProfile : Screen("seguridad_profile", "Seguridad")
+    object AcercaDe : Screen("acerca_de", "Acerca de Turno Azul")
+    object CentroAtencion : Screen("centro_atencion", "Centro de atención")
+    object ContactarSoporte : Screen("contactar_soporte", "Contactar soporte")
+    object BuzonSugerencias : Screen("buzon_sugerencias", "Buzón de sugerencias")
     object MapaEstablecimiento : Screen("mapa_establecimiento/{eronId}", "Mapa del Establecimiento")
     object AdminUbicaciones : Screen("admin_ubicaciones", "Administración de Ubicaciones")
 }
@@ -170,13 +186,10 @@ fun AppNavigation(initialRoute: String? = null) {
             composable(Screen.Turnos.route) { MisTurnosScreen() }
             composable(Screen.Perfil.route) { 
                 PerfilScreen(
-                    onSignOut = {
-                        navController.navigate(Screen.Auth.route) {
-                            popUpTo(0) {
-                                inclusive = true
-                            }
-                        }
-                    }
+                    onNavigateToMiCuenta = { navController.navigate(Screen.MiCuenta.route) },
+                    onNavigateToMisPreferencias = { navController.navigate(Screen.MisPreferencias.route) },
+                    onNavigateToSeguridad = { navController.navigate(Screen.SeguridadProfile.route) },
+                    onNavigateToAcercaDe = { navController.navigate(Screen.AcercaDe.route) }
                 ) 
             }
             
@@ -366,6 +379,66 @@ fun AppNavigation(initialRoute: String? = null) {
                 com.calendarioazulpixel.ui.screens.home.PersonalizarAccesosScreen(
                     onNavigateBack = { navController.popBackStack() }
                 ) 
+            }
+            
+            // Pantalla de Selección de Temas
+            composable(Screen.Temas.route) {
+                TemasScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            // Sub-pantallas del Módulo Mi Perfil
+            composable(Screen.MiCuenta.route) {
+                MiCuentaScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onSignOut = {
+                        navController.navigate(Screen.Auth.route) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    }
+                )
+            }
+
+            composable(Screen.MisPreferencias.route) {
+                MisPreferenciasScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToTemas = { navController.navigate(Screen.Temas.route) },
+                    onNavigateToPersonalizarAccesos = { navController.navigate(Screen.PersonalizarAccesos.route) }
+                )
+            }
+
+            composable(Screen.SeguridadProfile.route) {
+                SeguridadScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Screen.AcercaDe.route) {
+                AcercaDeScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToCentroAtencion = { navController.navigate(Screen.CentroAtencion.route) }
+                )
+            }
+
+            composable(Screen.CentroAtencion.route) {
+                CentroAtencionScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToContactarSoporte = { navController.navigate(Screen.ContactarSoporte.route) },
+                    onNavigateToBuzonSugerencias = { navController.navigate(Screen.BuzonSugerencias.route) }
+                )
+            }
+
+            composable(Screen.ContactarSoporte.route) {
+                ContactarSoporteScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Screen.BuzonSugerencias.route) {
+                BuzonSugerenciasScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
             }
         }
     }

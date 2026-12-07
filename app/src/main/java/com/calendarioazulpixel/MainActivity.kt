@@ -62,7 +62,15 @@ class MainActivity : ComponentActivity() {
                 fontScale = baseDensityObj.fontScale // Se conserva original para que DP y SP crezcan de forma idéntica
             )
 
-            CalendarioAzulTheme {
+            val themeMode by repository.themeMode.collectAsState(initial = "LIGHT")
+            val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val darkTheme = when (themeMode) {
+                "DARK" -> true
+                "LIGHT" -> false
+                else -> isSystemDark
+            }
+
+            CalendarioAzulTheme(darkTheme = darkTheme) {
                 CompositionLocalProvider(LocalDensity provides customDensity) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
