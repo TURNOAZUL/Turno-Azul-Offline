@@ -18,6 +18,7 @@ data class AppFeature(
 
 object FeatureCatalog {
     val features = listOf(
+        AppFeature("contactos_emergencia", "Contactos de Emergencia", Icons.Default.NotificationsActive, Screen.ConfiguracionSos.route),
         AppFeature("gestion_institucional", "Gestión Institucional", Icons.Default.AccountBalance, Screen.GestionInstitucional.route),
         AppFeature("desprendible_pago", "Desprendible de Pago", Icons.Default.Receipt, Screen.DesprendiblePago.route),
         AppFeature("directorio_establecimientos", "Directorio", Icons.Default.Business, Screen.DirectorioEstablecimientos.route),

@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -41,6 +42,13 @@ data class CalendarDay(
     val isToday: Boolean
 )
 
+fun isSameDay(time1: Long, time2: Long): Boolean {
+    val cal1 = Calendar.getInstance().apply { timeInMillis = time1 }
+    val cal2 = Calendar.getInstance().apply { timeInMillis = time2 }
+    return cal1.get(Calendar.YEAR) == cal2.get(Calendar.YEAR) &&
+           cal1.get(Calendar.DAY_OF_YEAR) == cal2.get(Calendar.DAY_OF_YEAR)
+}
+
 fun getCalendarDays(displayMonth: Calendar): List<CalendarDay> {
     val days = mutableListOf<CalendarDay>()
     val cal = displayMonth.clone() as Calendar
@@ -54,18 +62,13 @@ fun getCalendarDays(displayMonth: Calendar): List<CalendarDay> {
     // Retroceder al Lunes anterior
     cal.add(Calendar.DAY_OF_MONTH, -firstDayOfWeek)
     
-    val todayCal = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }
-    
+    val todayCal = Calendar.getInstance()
     val currentMonthInt = displayMonth.get(Calendar.MONTH)
     
     for (i in 0 until 42) { // 6 semanas * 7 días = 42 días en la cuadrícula
         val isCurrentMonth = cal.get(Calendar.MONTH) == currentMonthInt
-        val isToday = cal.timeInMillis == todayCal.timeInMillis
+        val isToday = cal.get(Calendar.YEAR) == todayCal.get(Calendar.YEAR) &&
+                      cal.get(Calendar.DAY_OF_YEAR) == todayCal.get(Calendar.DAY_OF_YEAR)
         days.add(
             CalendarDay(
                 timeInMillis = cal.timeInMillis,
@@ -261,7 +264,7 @@ fun CalendarioScreen() {
                                 CalendarDayCell(
                                     day = day,
                                     uiData = uiData,
-                                    isSelected = day.timeInMillis == selectedDateMillis,
+                                    isSelected = isSameDay(day.timeInMillis, selectedDateMillis),
                                     onClick = { selectedDateMillis = day.timeInMillis },
                                     modifier = Modifier.weight(1f)
                                 )
@@ -315,14 +318,35 @@ fun CalendarDayCell(
     
     val textColor = if (isDark) Color.White else uiData.textColor
     
-    // Doble borde para selección similar a la referencia
-    val selectionModifier = if (isSelected) {
-        Modifier
-            .border(2.dp, BluePrimary, RoundedCornerShape(10.dp))
-            .padding(2.dp) // espacio interior blanco
-            .border(1.dp, Color.White, RoundedCornerShape(8.dp))
-    } else {
-        Modifier.padding(3.dp) // Mismo espaciado para que no salte la cuadrícula
+    val cellShape = RoundedCornerShape(8.dp)
+
+    // Indicadores visuales independientes:
+    // 1. HOY: Borde azul oscuro alrededor de la casilla (BluePrimary)
+    // 2. SELECCIONADO: Borde azul más grueso y sombra suave (BlueSecondary + shadow)
+    // 3. HOY + SELECCIONADO: Combinación armoniosa con ambos bordes y sombra suave
+    val selectionModifier = when {
+        day.isToday && isSelected -> {
+            Modifier
+                .shadow(4.dp, RoundedCornerShape(10.dp), spotColor = BlueSecondary)
+                .border(2.5.dp, BlueSecondary, RoundedCornerShape(10.dp))
+                .padding(1.5.dp)
+                .border(1.5.dp, BluePrimary, RoundedCornerShape(8.dp))
+        }
+        isSelected -> {
+            Modifier
+                .shadow(4.dp, RoundedCornerShape(10.dp), spotColor = BlueSecondary)
+                .border(2.5.dp, BlueSecondary, RoundedCornerShape(10.dp))
+                .padding(3.dp)
+        }
+        day.isToday -> {
+            Modifier
+                .padding(1.5.dp)
+                .border(2.dp, BluePrimary, RoundedCornerShape(8.dp))
+                .padding(2.dp)
+        }
+        else -> {
+            Modifier.padding(5.5.dp)
+        }
     }
 
     Box(
@@ -330,7 +354,7 @@ fun CalendarDayCell(
             .padding(2.dp)
             .aspectRatio(0.85f)
             .then(selectionModifier)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(cellShape)
             .then(bgModifier)
             .clickable { onClick() }
             .padding(4.dp)
@@ -397,7 +421,7 @@ fun SelectedDayCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(dateString, color = textColor.copy(alpha = 0.9f), fontSize = 14.sp, modifier = Modifier.weight(1f))
+                            Text(dateString, color = textColor, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             Spacer(modifier = Modifier.width(8.dp))
                             
                             // Recuadro blanco pequeño y compacto (sin negrilla)
@@ -441,14 +465,13 @@ fun SelectedDayCard(
                         
                         if (!uiData.isLibre) {
                             Spacer(modifier = Modifier.height(4.dp))
-                            // Pequeña reducción preventiva de fuente para asegurar que quepa
-                            Text("${uiData.entradaHora} - ${uiData.salidaHora}", color = textColor.copy(alpha = 0.9f), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("${uiData.entradaHora} - ${uiData.salidaHora}", color = textColor, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                             if (uiData.entradaFecha != uiData.salidaFecha) {
-                                Text("(Día siguiente)", color = textColor.copy(alpha = 0.8f), fontSize = 14.sp)
+                                Text("(Día siguiente)", color = textColor.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             }
                         } else {
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text("Día de descanso", color = textColor.copy(alpha = 0.9f), fontSize = 16.sp)
+                            Text("Día de descanso", color = textColor, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                         }
                         
                         // Margen extra final

@@ -37,6 +37,7 @@ import com.calendarioazulpixel.ui.screens.profile.AcercaDeScreen
 import com.calendarioazulpixel.ui.screens.profile.CentroAtencionScreen
 import com.calendarioazulpixel.ui.screens.profile.ContactarSoporteScreen
 import com.calendarioazulpixel.ui.screens.profile.BuzonSugerenciasScreen
+import com.calendarioazulpixel.ui.screens.sos.*
 import com.calendarioazulpixel.ui.screens.shifts.MisTurnosScreen
 import com.calendarioazulpixel.ui.theme.BluePrimary
 import com.calendarioazulpixel.ui.theme.BlueSecondary
@@ -95,6 +96,16 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     object CentroAtencion : Screen("centro_atencion", "Centro de atención")
     object ContactarSoporte : Screen("contactar_soporte", "Contactar soporte")
     object BuzonSugerencias : Screen("buzon_sugerencias", "Buzón de sugerencias")
+
+    // Pantallas del Módulo ACTIVAR RESPALDO
+    object ConfiguracionSos : Screen("configuracion_sos", "ACTIVAR RESPALDO")
+    object ContactosEmergenciaSos : Screen("contactos_emergencia_sos", "AGREGAR DESTINATARIOS DE RESPALDO")
+    object MensajeSos : Screen("mensaje_sos", "Mensaje de emergencia")
+    object MetodoEnvioSos : Screen("metodo_envio_sos", "Método de envío")
+    object TamanoBotonSos : Screen("tamano_boton_sos", "Tamaño del botón RESPALDO")
+    object ProbarSos : Screen("probar_sos", "Prueba de ACTIVAR RESPALDO")
+    object ResultadoEmergenciaSos : Screen("resultado_emergencia_sos", "Resultado de ACTIVAR RESPALDO")
+
     object MapaEstablecimiento : Screen("mapa_establecimiento/{eronId}", "Mapa del Establecimiento")
     object AdminUbicaciones : Screen("admin_ubicaciones", "Administración de Ubicaciones")
 }
@@ -437,6 +448,51 @@ fun AppNavigation(initialRoute: String? = null) {
 
             composable(Screen.BuzonSugerencias.route) {
                 BuzonSugerenciasScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            // CONTACTOS DE EMERGENCIA UNIFICADO
+            composable(Screen.ConfiguracionSos.route) {
+                com.calendarioazulpixel.ui.screens.sos.ContactosEmergenciaScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Screen.ContactosEmergenciaSos.route) {
+                com.calendarioazulpixel.ui.screens.sos.ContactosEmergenciaScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Screen.MensajeSos.route) {
+                MensajeSosScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Screen.MetodoEnvioSos.route) {
+                MetodoEnvioSosScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Screen.TamanoBotonSos.route) {
+                TamanoBotonSosScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Screen.ProbarSos.route) {
+                ProbarSosScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Screen.ResultadoEmergenciaSos.route) {
+                ResultadoEmergenciaSosScreen(
+                    locationResult = com.calendarioazulpixel.util.SosManager.lastLocationResult,
+                    dispatchResultsList = com.calendarioazulpixel.util.SosManager.lastDispatchResults,
                     onNavigateBack = { navController.popBackStack() }
                 )
             }

@@ -29,9 +29,23 @@ import com.calendarioazulpixel.domain.model.AppFeature
 import com.calendarioazulpixel.domain.model.FeatureCatalog
 import com.calendarioazulpixel.domain.usecase.Compania
 import com.calendarioazulpixel.domain.usecase.TipoTurno
+import com.calendarioazulpixel.domain.model.ContactoItem
 import com.calendarioazulpixel.ui.components.*
 import com.calendarioazulpixel.ui.navigation.Screen
 import com.calendarioazulpixel.ui.theme.*
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.input.pointer.pointerInput
+import com.calendarioazulpixel.util.SosContactResult
+import com.calendarioazulpixel.util.SosLocationResult
+import com.calendarioazulpixel.util.SosManager
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -157,7 +171,76 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
         list
     }
 
-    val esAdministrador = false 
+    val esAdministrador = false
+
+    // ALERTA DE APOYO CONFIGURACIÓN Y ESTADOS
+    val sosScalePct by preferencesRepository.sosButtonScalePercentage.collectAsState(initial = 100)
+    val sosGpsEnabled by preferencesRepository.sosGpsLocationEnabled.collectAsState(initial = true)
+    val sosVibrationEnabled by preferencesRepository.sosVibrationEnabled.collectAsState(initial = true)
+    val userName by preferencesRepository.perfilNombre.collectAsState(initial = "")
+    val userGrado by preferencesRepository.perfilGrado.collectAsState(initial = "")
+
+    val apoyoModalidad by preferencesRepository.apoyoModalidad.collectAsState(initial = "WHATSAPP_DIRECTO")
+    val apoyoContactoNombre by preferencesRepository.apoyoContactoNombre.collectAsState(initial = "")
+    val apoyoContactoTelefono by preferencesRepository.apoyoContactoTelefono.collectAsState(initial = "")
+    val apoyoLinkGrupo by preferencesRepository.apoyoLinkGrupo.collectAsState(initial = "")
+
+    fun ejecutarDespachoApoyo() {
+        if (sosVibrationEnabled) {
+            try {
+                val v = context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+                @Suppress("DEPRECATION")
+                v?.vibrate(120)
+            } catch (e: Exception) {}
+        }
+
+        Toast.makeText(context, "Obteniendo ubicación GPS...", Toast.LENGTH_SHORT).show()
+
+        val dispatchAction: (SosLocationResult?) -> Unit = { locResult ->
+            val fullMsg = SosManager.buildApoyoMessage(locResult, userName, userGrado)
+            val mockContact = ContactoItem(nombre = apoyoContactoNombre.ifBlank { "Contacto" }, telefono = apoyoContactoTelefono)
+
+            var waStatus = "No aplica"
+            val smsStatus = "No aplica"
+
+            when (apoyoModalidad) {
+                "WHATSAPP_DIRECTO" -> {
+                    if (apoyoContactoTelefono.isBlank()) {
+                        Toast.makeText(context, "No tienes un contacto seleccionado. Configúralo en Contactos de Emergencia.", Toast.LENGTH_LONG).show()
+                        onNavigate(Screen.ConfiguracionSos.route)
+                    } else {
+                        waStatus = SosManager.launchWhatsAppIntent(context, apoyoContactoTelefono, fullMsg)
+                    }
+                }
+                "COMPARTIR_VARIOS" -> {
+                    waStatus = SosManager.launchSystemShareChooser(context, fullMsg)
+                }
+                "LINK_GRUPO" -> {
+                    if (apoyoLinkGrupo.isBlank()) {
+                        Toast.makeText(context, "No tienes un enlace de grupo guardado. Configúralo en Contactos de Emergencia.", Toast.LENGTH_LONG).show()
+                        onNavigate(Screen.ConfiguracionSos.route)
+                    } else {
+                        waStatus = SosManager.launchGroupLinkIntent(context, apoyoLinkGrupo, fullMsg)
+                    }
+                }
+                else -> {
+                    waStatus = SosManager.launchSystemShareChooser(context, fullMsg)
+                }
+            }
+
+            SosManager.lastLocationResult = locResult
+            SosManager.lastDispatchResults = listOf(SosContactResult(mockContact, waStatus, smsStatus, "Modalidad: $apoyoModalidad"))
+            onNavigate(Screen.ResultadoEmergenciaSos.route)
+        }
+
+        if (sosGpsEnabled) {
+            SosManager.getCurrentLocation(context) { locResult ->
+                dispatchAction(locResult)
+            }
+        } else {
+            dispatchAction(null)
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -171,9 +254,15 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
             Spacer(modifier = Modifier.height(16.dp)) 
             CompaniaIndicador(compania = compania, tipoTurno = tipoTurno)
             Spacer(modifier = Modifier.height(8.dp)) 
-            TuTurnoDeHoySection(uiData = todayUiData, todayMillis = todayMillis)
+            TuTurnoDeHoySection(
+                uiData = todayUiData,
+                todayMillis = todayMillis
+            )
             Spacer(modifier = Modifier.height(24.dp)) 
-            ProximosTurnosSection(turnos = proximosTurnos)
+            ProximosTurnosSection(
+                turnos = proximosTurnos,
+                onVerTodosClick = { onNavigate(Screen.Calendario.route) }
+            )
             Spacer(modifier = Modifier.height(24.dp)) 
             
             // Pasamos la lista dinámica de accesos rápidos
@@ -305,7 +394,198 @@ fun TipoTurnoIndicador(tipoTurno: TipoTurno) {
 }
 
 @Composable
-fun TuTurnoDeHoySection(uiData: ShiftUiData, todayMillis: Long) {
+fun ContactoEmergenciaSosControl(
+    scalePercentage: Int = 100,
+    onNavigateToConfig: () -> Unit = {},
+    onActivationComplete: () -> Unit = {}
+) {
+    val scale = (scalePercentage / 100f).coerceIn(0.64f, 1.50f)
+    val baseHeight = (54 * scale).dp
+
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    var isDragging by remember { mutableStateOf(false) }
+
+    val animatedOffset by animateFloatAsState(
+        targetValue = if (isDragging) dragOffset else 0f,
+        label = "sosDragOffset"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // ENGRANAJE PEQUEÑO AZUL POR FUERA Y A LA IZQUIERDA
+        Box(
+            modifier = Modifier
+                .size((42 * scale).dp)
+                .clip(CircleShape)
+                .background(BluePrimary)
+                .clickable { onNavigateToConfig() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Settings,
+                contentDescription = "Configurar ACTIVAR RESPALDO",
+                tint = Color.White,
+                modifier = Modifier.size((22 * scale).dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.width((8 * scale).dp))
+
+        // CONTROL ROJO HORIZONTAL ALARGADO (BOTÓN ACTIVAR RESPALDO)
+        Card(
+            modifier = Modifier
+                .weight(1f)
+                .height(baseHeight),
+            shape = RoundedCornerShape((27 * scale).dp),
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            border = androidx.compose.foundation.BorderStroke((1.5 * scale).dp, Color.White.copy(alpha = 0.85f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFFFF3333), Color(0xFFD32F2F), Color(0xFFB71C1C))
+                        )
+                    )
+                    .padding(horizontal = (8 * scale).dp),
+                contentAlignment = Alignment.Center
+            ) {
+                // Relleno de resplandor blanco al deslizar a la derecha
+                if (animatedOffset > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(kotlin.math.abs(animatedOffset / 240f).coerceIn(0f, 1f))
+                            .align(Alignment.CenterStart)
+                            .background(Color.White.copy(alpha = 0.3f), RoundedCornerShape((27 * scale).dp))
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { isDragging = true },
+                                onDragEnd = {
+                                    if (dragOffset > 140f) {
+                                        onActivationComplete()
+                                    }
+                                    isDragging = false
+                                    dragOffset = 0f
+                                },
+                                onDragCancel = {
+                                    isDragging = false
+                                    dragOffset = 0f
+                                },
+                                onHorizontalDrag = { _, dragAmount ->
+                                    val newOffset = dragOffset + dragAmount
+                                    dragOffset = newOffset.coerceIn(0f, 240f)
+                                }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .offset(x = animatedOffset.dp)
+                            .padding(horizontal = (4 * scale).dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        // IZQUIERDA: CÍRCULO CON SIRENA BLANCA
+                        Box(
+                            modifier = Modifier
+                                .size((34 * scale).dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.25f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.NotificationsActive,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size((20 * scale).dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width((4 * scale).dp))
+
+                        // CENTRO: TEXTO PRINCIPAL Y SECUNDARIOS EN CURSIVA
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "AZUL REQUIERE APOYO",
+                                color = Color.White,
+                                fontSize = (13.5f * scale).sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                                letterSpacing = 0.3.sp
+                            )
+                            Text(
+                                text = "compartir ubicación",
+                                color = Color.White.copy(alpha = 0.95f),
+                                fontSize = (11f * scale).sp,
+                                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = "Desliza a la derecha >>",
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = (9.5f * scale).sp,
+                                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                                fontWeight = FontWeight.Normal
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width((4 * scale).dp))
+
+                        // DERECHA: DOS FLECHAS >> EN UN CÍRCULO ROJO LUMINOSO
+                        Box(
+                            modifier = Modifier
+                                .size((34 * scale).dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.25f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = "Deslizar a la derecha",
+                                    tint = Color.White,
+                                    modifier = Modifier.size((18 * scale).dp)
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier
+                                        .size((18 * scale).dp)
+                                        .offset(x = (-10 * scale).dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TuTurnoDeHoySection(
+    uiData: ShiftUiData,
+    todayMillis: Long
+) {
     val todayStr = remember(todayMillis) {
         SimpleDateFormat("EEE., d MMM.", Locale("es", "ES")).format(todayMillis).uppercase()
     }
@@ -314,16 +594,24 @@ fun TuTurnoDeHoySection(uiData: ShiftUiData, todayMillis: Long) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = "TU TURNO DE HOY", 
                 fontWeight = FontWeight.ExtraBold, 
                 color = BluePrimary, 
-                fontSize = 16.sp,
-                modifier = Modifier.padding(bottom = 2.dp)
+                fontSize = 15.sp,
+                modifier = Modifier.weight(1f, fill = false)
             )
-            Text(text = todayStr, fontWeight = FontWeight.Bold, color = BluePrimary, fontSize = 14.sp)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = todayStr, 
+                fontWeight = FontWeight.Bold, 
+                color = BluePrimary, 
+                fontSize = 13.sp,
+                maxLines = 1,
+                textAlign = TextAlign.End
+            )
         }
         Spacer(modifier = Modifier.height(12.dp))
         Card(
@@ -383,18 +671,18 @@ fun TuTurnoDeHoySection(uiData: ShiftUiData, todayMillis: Long) {
                         Spacer(modifier = Modifier.height(4.dp))
                         
                         if (uiData.isLibre) {
-                            Text(text = "Día de descanso", color = uiData.textColor.copy(alpha = 0.9f), fontSize = 16.sp)
+                            Text(text = "Día de descanso", color = uiData.textColor, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                         } else {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(text = "${uiData.entradaHora} - ${uiData.salidaHora}", color = uiData.textColor.copy(alpha = 0.9f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = uiData.textColor.copy(alpha = 0.6f))
+                                Text(text = "${uiData.entradaHora} - ${uiData.salidaHora}", color = uiData.textColor, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = uiData.textColor.copy(alpha = 0.8f))
                             }
                             if (uiData.entradaFecha != uiData.salidaFecha) {
-                                Text(text = "(${uiData.salidaFecha})", color = uiData.textColor.copy(alpha = 0.7f), fontSize = 12.sp)
+                                Text(text = "(${uiData.salidaFecha})", color = uiData.textColor.copy(alpha = 0.9f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -405,7 +693,10 @@ fun TuTurnoDeHoySection(uiData: ShiftUiData, todayMillis: Long) {
 }
 
 @Composable
-fun ProximosTurnosSection(turnos: List<Pair<String, ShiftUiData>>) {
+fun ProximosTurnosSection(
+    turnos: List<Pair<String, ShiftUiData>>,
+    onVerTodosClick: () -> Unit = {}
+) {
     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -413,29 +704,31 @@ fun ProximosTurnosSection(turnos: List<Pair<String, ShiftUiData>>) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(text = "PRÓXIMOS TURNOS", fontWeight = FontWeight.ExtraBold, color = BluePrimary, fontSize = 16.sp)
-            Text(text = "Ver todos >", color = BlueSecondary, fontSize = 14.sp, modifier = Modifier.clickable { })
+            Text(
+                text = "Ver todos >",
+                color = BlueSecondary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { onVerTodosClick() }
+            )
         }
         Spacer(modifier = Modifier.height(12.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             turnos.forEach { (nombreDia, uiData) ->
-                // Usamos el degradado pastel azul si es NOCHE o DIA LABORAL, sino el color predeterminado
-                val cardBgColor = when {
-                    uiData.title.contains("NOCHE") -> Brush.verticalGradient(
-                        colors = listOf(
-                            NightShiftBg1.copy(alpha = 0.9f), 
-                            NightShiftBg2.copy(alpha = 0.95f), 
-                            NightShiftBg3
-                        )
-                    )
-                    uiData.title.contains("LABORAL 24H") -> Brush.verticalGradient(
-                        colors = listOf(
-                            Trabajo24Bg1.copy(alpha = 0.9f), 
-                            Trabajo24Bg3.copy(alpha = 0.95f)
-                        )
-                    )
-                    else -> Brush.verticalGradient(colors = listOf(uiData.bgColor, uiData.bgColor))
+                val isDark = uiData.title.contains("NOCHE") || uiData.title.contains("LABORAL 24H") || uiData.title.contains("PRIMER TURNO") || uiData.title == "DISPONIBLE"
+                val cardBg = if (isDark) {
+                    val colors = when {
+                        uiData.title.contains("NOCHE") -> listOf(NightShiftBg1, NightShiftBg2, NightShiftBg3)
+                        uiData.title.contains("LABORAL 24H") -> listOf(Trabajo24Bg1, Trabajo24Bg3)
+                        else -> listOf(uiData.bgColor, uiData.bgColor)
+                    }
+                    Brush.verticalGradient(colors)
+                } else {
+                    Brush.verticalGradient(listOf(uiData.bgColor, uiData.bgColor))
                 }
-                
+
+                val titleTextColor = if (isDark) Color.White else uiData.textColor
+
                 Card(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(16.dp),
@@ -444,39 +737,35 @@ fun ProximosTurnosSection(turnos: List<Pair<String, ShiftUiData>>) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(cardBgColor)
+                            .background(cardBg)
                             .padding(vertical = 16.dp, horizontal = 8.dp)
                     ) {
                         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            val isDarkTitle = uiData.title.contains("NOCHE") || uiData.title.contains("LABORAL 24H") || uiData.title.contains("DÍA LABORAL")
-                            
-                            Text(text = nombreDia, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (isDarkTitle) Color.White else BluePrimary)
+                            Text(text = nombreDia, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = titleTextColor)
                             val fechaCorta = uiData.entradaFecha.substringBefore(",").plus(", ").plus(uiData.entradaFecha.substringAfter(" ").substringBefore(" "))
-                            Text(text = fechaCorta, fontSize = 10.sp, color = if (isDarkTitle) Color.White.copy(alpha = 0.7f) else TextSecondary)
+                            Text(text = fechaCorta, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = titleTextColor.copy(alpha = 0.95f))
                             
                             Spacer(modifier = Modifier.height(12.dp))
-                            Box(modifier = Modifier.size(48.dp).clip(CircleShape).background(if (isDarkTitle) Color.Transparent else Color.White.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.size(48.dp).clip(CircleShape).background(if (isDark) Color.White.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
                                 Text(text = uiData.icon, fontSize = 28.sp)
                             }
                             Spacer(modifier = Modifier.height(12.dp))
                             
-                            val tituloColor = if (isDarkTitle) Color.White else uiData.textColor
-                            
                             if (uiData.title == "LABORAL 24H" || uiData.title == "DÍA LABORAL") {
-                                Text(text = "LABORAL 24H", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = tituloColor, textAlign = TextAlign.Center)
+                                Text(text = "LABORAL 24H", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = titleTextColor, textAlign = TextAlign.Center)
                                 if (uiData.subturnoPrefix.isNotEmpty()) {
-                                    Text(text = uiData.subturnoPrefix, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = tituloColor, textAlign = TextAlign.Center)
+                                    Text(text = uiData.subturnoPrefix, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = titleTextColor, textAlign = TextAlign.Center)
                                 }
                             } else {
                                 val is12H = uiData.title == "DÍA" || uiData.title == "NOCHE"
                                 val displayTitle = if (is12H && uiData.subturnoPrefix.isNotEmpty()) "${uiData.subturnoPrefix}${uiData.title}" else if (uiData.subturnoPrefix.isNotEmpty()) "${uiData.subturnoPrefix}\n${uiData.title}" else uiData.title
-                                val fs = if (is12H) 11.sp else 14.sp
-                                Text(text = displayTitle, fontWeight = FontWeight.ExtraBold, fontSize = fs, color = tituloColor, textAlign = TextAlign.Center, maxLines = 1)
+                                val fs = if (is12H) 12.sp else 14.sp
+                                Text(text = displayTitle, fontWeight = FontWeight.ExtraBold, fontSize = fs, color = titleTextColor, textAlign = TextAlign.Center, maxLines = 1)
                             }
                             
                             Spacer(modifier = Modifier.height(8.dp))
                             val horaStr = if (uiData.isLibre) "Sin turno" else "${uiData.entradaHora} - ${uiData.salidaHora}"
-                            Text(text = horaStr, fontSize = 11.sp, color = if (isDarkTitle) Color.White.copy(alpha = 0.9f) else TextPrimary, textAlign = TextAlign.Center)
+                            Text(text = horaStr, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = titleTextColor, textAlign = TextAlign.Center)
                         }
                     }
                 }
@@ -512,6 +801,7 @@ fun AccesosRapidosSection(
             ) {
                 fila.forEach { feature ->
                     val isMoreAction = feature.id == "more_action"
+                    val isEmergencia = feature.id == "contactos_emergencia"
 
                     if (isMoreAction) {
                         // BOTÓN "+ MÁS" CON DEGRADADO AZUL Y ELEMENTOS CENTRADOS
@@ -551,6 +841,49 @@ fun AccesosRapidosSection(
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White
+                                    )
+                                }
+                            }
+                        }
+                    } else if (isEmergencia) {
+                        // BOTÓN DESTACADO DE CONTACTOS DE EMERGENCIA CON DOBLE BORDE ROJO
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp)
+                                .border(1.2.dp, Color(0xFFEF5350), RoundedCornerShape(18.dp))
+                                .padding(2.dp)
+                        ) {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clickable { onNavigate(feature.route) },
+                                shape = RoundedCornerShape(15.dp),
+                                colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                                border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFEF5350)),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.NotificationsActive,
+                                        contentDescription = null,
+                                        tint = Color(0xFFEF5350),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = feature.title,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = BluePrimary,
+                                        maxLines = 2,
+                                        lineHeight = 14.sp,
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
@@ -623,6 +956,7 @@ data class BottomSheetOption(val title: String, val subtitle: String, val icon: 
 fun OpcionesBottomSheet(esAdministrador: Boolean, onNavigate: (String) -> Unit) {
     val context = LocalContext.current
     val opciones = mutableListOf(
+        BottomSheetOption("Contactos de emergencia", "Respaldo, grupos y avisos directos.", Icons.Default.NotificationsActive, Screen.ConfiguracionSos.route),
         BottomSheetOption("Permutas", "Solicita o busca permutas disponibles.", Icons.Default.SyncAlt, Screen.Permutas.route),
         BottomSheetOption("Mi calendario", "Consultar fechas y turnos.", Icons.Default.CalendarMonth, Screen.Calendario.route),
         BottomSheetOption("Compensatorios", "Permisos, solicitudes y estados.", Icons.Default.Assignment, Screen.Compensatorios.route),

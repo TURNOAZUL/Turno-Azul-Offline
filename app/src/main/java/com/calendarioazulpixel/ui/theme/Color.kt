@@ -21,9 +21,9 @@ val NightShiftBg2 = Color(0xFF0879BD) // Azul medio
 val NightShiftBg3 = Color(0xFF073477) // Azul marino profundo
 
 val DayShiftBg = Color(0xFFFFF9C4)
-val DayShiftText = Color(0xFFF57F17)
+val DayShiftText = Color(0xFFD84315)
 val FreeShiftBg = Color(0xFFE8F5E9)
-val FreeShiftText = Color(0xFF2E7D32)
+val FreeShiftText = Color(0xFF1B5E20)
 val OfficeShiftBg = Color(0xFFE3F2FD)
 val OfficeShiftText = Color(0xFF1565C0)
 
@@ -43,4 +43,4 @@ val Trabajo24Bg3 = Color(0xFF0D47A1) // Azul oscuro
 
 val Trabajo24Text = Color(0xFFFFFFFF)
 val Libre24Bg = Color(0xFFE7EEF8)
-val Libre24Text = Color(0xFF263B55)
+val Libre24Text = Color(0xFF1A237E)

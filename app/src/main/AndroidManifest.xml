@@ -8,6 +8,14 @@
     <!-- Permiso para leer contactos de la agenda del celular -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
+    <!-- Permisos para ubicación GPS en Alerta SOS -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!-- Permiso opcional para enviar SMS en Alerta SOS -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
     <!-- Permiso para enviar notificaciones en Android 13+ (API 33+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 

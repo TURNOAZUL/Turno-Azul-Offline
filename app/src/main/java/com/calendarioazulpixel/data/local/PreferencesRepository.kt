@@ -15,7 +15,7 @@ class PreferencesRepository(private val context: Context) {
 
     companion object {
         val ACCESOS_RAPIDOS_KEY = stringPreferencesKey("accesos_rapidos")
-        const val DEFAULT_SHORTCUTS = "compensatorios,alarmas,contactos,novedades,chats"
+        const val DEFAULT_SHORTCUTS = "contactos_emergencia,compensatorios,alarmas,contactos,permutas"
 
         // Clave para ubicaciones verificadas GPS
         val UBICACIONES_VERIFICADAS_KEY = stringPreferencesKey("ubicaciones_verificadas_json")
@@ -71,6 +71,30 @@ class PreferencesRepository(private val context: Context) {
         val SHOW_CHARACTER_KEY = booleanPreferencesKey("show_character_enabled")
         val SELECTED_CHARACTER_KEY = stringPreferencesKey("selected_character")
         val CONTACTOS_DATA_KEY = stringPreferencesKey("contactos_list_json")
+
+        // Claves para ALERTA SOS
+        val SOS_BUTTON_SCALE_KEY = intPreferencesKey("sos_button_scale_percentage")
+        val SOS_ACTIVATION_HOLD_KEY = intPreferencesKey("sos_activation_hold_seconds")
+        val SOS_COUNTDOWN_KEY = intPreferencesKey("sos_countdown_seconds")
+        val SOS_GPS_ENABLED_KEY = booleanPreferencesKey("sos_gps_enabled")
+        val SOS_VIBRATION_ENABLED_KEY = booleanPreferencesKey("sos_vibration_enabled")
+        val SOS_SOUND_ENABLED_KEY = booleanPreferencesKey("sos_sound_enabled")
+        val SOS_VISIBLE_COUNTDOWN_KEY = booleanPreferencesKey("sos_visible_countdown_enabled")
+        val SOS_SEND_METHOD_KEY = stringPreferencesKey("sos_send_method")
+        val SOS_CUSTOM_MESSAGE_KEY = stringPreferencesKey("sos_custom_message")
+        val SOS_SELECTED_CONTACT_IDS_KEY = stringPreferencesKey("sos_selected_contact_ids_json")
+        val SOS_DESTINATARIOS_RESPALDO_KEY = stringPreferencesKey("sos_destinatarios_respaldo_json")
+
+        // Claves para ALERTA DE APOYO / CONTACTOS DE EMERGENCIA
+        val APOYO_MODALIDAD_KEY = stringPreferencesKey("apoyo_modalidad")
+        val APOYO_CONTACTO_NOMBRE_KEY = stringPreferencesKey("apoyo_contacto_nombre")
+        val APOYO_CONTACTO_TELEFONO_KEY = stringPreferencesKey("apoyo_contacto_telefono")
+        val APOYO_LINK_GRUPO_KEY = stringPreferencesKey("apoyo_link_grupo")
+        val GRUPO_EMERGENCIA_1_LINK_KEY = stringPreferencesKey("grupo_emergencia_1_link")
+        val GRUPO_EMERGENCIA_2_LINK_KEY = stringPreferencesKey("grupo_emergencia_2_link")
+        val EMERGENCIA_CONTACTOS_KEY = stringPreferencesKey("emergencia_contactos_list_json")
+
+        const val DEFAULT_SOS_MESSAGE = "NECESITO AYUDA URGENTE. ESTOY EN UNA SITUACIÓN DE PELIGRO. POR FAVOR, COMUNÍCATE CONMIGO O ENVÍA AYUDA"
         
         fun getAlarmNameKey(type: String) = stringPreferencesKey("${type}_alarm_name")
         fun getAlarmEnabledKey(type: String) = booleanPreferencesKey("${type}_alarm_enabled")
@@ -766,6 +790,324 @@ class PreferencesRepository(private val context: Context) {
 
                 json.put(eronId, item)
                 prefs[UBICACIONES_VERIFICADAS_KEY] = json.toString()
+            }
+        }
+    }
+
+    // ==================== ALERTA SOS FLOWS & MÉTODOS ====================
+    val sosButtonScalePercentage: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[SOS_BUTTON_SCALE_KEY] ?: 100
+    }
+
+    val sosActivationHoldSeconds: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[SOS_ACTIVATION_HOLD_KEY] ?: 2
+    }
+
+    val sosCountdownSeconds: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[SOS_COUNTDOWN_KEY] ?: 5
+    }
+
+    val sosGpsLocationEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[SOS_GPS_ENABLED_KEY] ?: true
+    }
+
+    val sosVibrationEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[SOS_VIBRATION_ENABLED_KEY] ?: true
+    }
+
+    val sosSoundEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[SOS_SOUND_ENABLED_KEY] ?: true
+    }
+
+    val sosVisibleCountdownEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[SOS_VISIBLE_COUNTDOWN_KEY] ?: true
+    }
+
+    val sosSendMethod: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[SOS_SEND_METHOD_KEY] ?: "WHATSAPP_SMS"
+    }
+
+    val sosCustomMessage: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[SOS_CUSTOM_MESSAGE_KEY] ?: DEFAULT_SOS_MESSAGE
+    }
+
+    val sosSelectedContactIds: Flow<List<String>> = context.dataStore.data.map { prefs ->
+        val jsonStr = prefs[SOS_SELECTED_CONTACT_IDS_KEY] ?: "[]"
+        try {
+            val arr = org.json.JSONArray(jsonStr)
+            val list = mutableListOf<String>()
+            for (i in 0 until arr.length()) {
+                list.add(arr.getString(i))
+            }
+            list
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    val sosDestinatariosRespaldo: Flow<List<com.calendarioazulpixel.domain.model.DestinatarioRespaldo>> = context.dataStore.data.map { prefs ->
+        val jsonStr = prefs[SOS_DESTINATARIOS_RESPALDO_KEY] ?: "[]"
+        try {
+            val arr = org.json.JSONArray(jsonStr)
+            val list = mutableListOf<com.calendarioazulpixel.domain.model.DestinatarioRespaldo>()
+            for (i in 0 until arr.length()) {
+                list.add(com.calendarioazulpixel.domain.model.DestinatarioRespaldo.fromJson(arr.getJSONObject(i)))
+            }
+            list
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun saveSosDestinatariosRespaldo(destinatarios: List<com.calendarioazulpixel.domain.model.DestinatarioRespaldo>) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                val arr = org.json.JSONArray()
+                destinatarios.forEach { arr.put(it.toJson()) }
+                prefs[SOS_DESTINATARIOS_RESPALDO_KEY] = arr.toString()
+            }
+        }
+    }
+
+    // ==================== ALERTA DE APOYO FLOWS & MÉTODOS ====================
+    val apoyoModalidad: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[APOYO_MODALIDAD_KEY] ?: "WHATSAPP_DIRECTO"
+    }
+
+    val apoyoContactoNombre: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[APOYO_CONTACTO_NOMBRE_KEY] ?: ""
+    }
+
+    val apoyoContactoTelefono: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[APOYO_CONTACTO_TELEFONO_KEY] ?: ""
+    }
+
+    val apoyoLinkGrupo: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[APOYO_LINK_GRUPO_KEY] ?: ""
+    }
+
+    suspend fun saveApoyoModalidad(modalidad: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[APOYO_MODALIDAD_KEY] = modalidad
+            }
+        }
+    }
+
+    suspend fun saveApoyoContacto(nombre: String, telefono: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[APOYO_CONTACTO_NOMBRE_KEY] = nombre
+                prefs[APOYO_CONTACTO_TELEFONO_KEY] = telefono
+            }
+        }
+    }
+
+    suspend fun saveApoyoLinkGrupo(link: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[APOYO_LINK_GRUPO_KEY] = link
+                prefs[GRUPO_EMERGENCIA_1_LINK_KEY] = link
+            }
+        }
+    }
+
+    // ==================== CONTACTOS Y GRUPOS DE EMERGENCIA UNIFICADOS ====================
+    val grupoEmergencia1Link: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[GRUPO_EMERGENCIA_1_LINK_KEY] ?: prefs[APOYO_LINK_GRUPO_KEY] ?: ""
+    }
+
+    val grupoEmergencia2Link: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[GRUPO_EMERGENCIA_2_LINK_KEY] ?: ""
+    }
+
+    suspend fun saveGrupoEmergencia1Link(link: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[GRUPO_EMERGENCIA_1_LINK_KEY] = link
+                prefs[APOYO_LINK_GRUPO_KEY] = link
+            }
+        }
+    }
+
+    suspend fun saveGrupoEmergencia2Link(link: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[GRUPO_EMERGENCIA_2_LINK_KEY] = link
+            }
+        }
+    }
+
+    val emergenciaContactosList: Flow<List<com.calendarioazulpixel.domain.model.ContactoItem>> = context.dataStore.data.map { prefs ->
+        val jsonStr = prefs[EMERGENCIA_CONTACTOS_KEY] ?: "[]"
+        try {
+            val jsonArray = org.json.JSONArray(jsonStr)
+            val list = mutableListOf<com.calendarioazulpixel.domain.model.ContactoItem>()
+            for (i in 0 until jsonArray.length()) {
+                list.add(com.calendarioazulpixel.domain.model.ContactoItem.fromJson(jsonArray.getJSONObject(i)))
+            }
+            list
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun saveEmergenciaContacto(contacto: com.calendarioazulpixel.domain.model.ContactoItem) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                val jsonStr = prefs[EMERGENCIA_CONTACTOS_KEY] ?: "[]"
+                val list = mutableListOf<com.calendarioazulpixel.domain.model.ContactoItem>()
+                try {
+                    val jsonArray = org.json.JSONArray(jsonStr)
+                    for (i in 0 until jsonArray.length()) {
+                        list.add(com.calendarioazulpixel.domain.model.ContactoItem.fromJson(jsonArray.getJSONObject(i)))
+                    }
+                } catch (e: Exception) {}
+
+                val existingIdx = list.indexOfFirst { it.id == contacto.id || (it.telefono.isNotBlank() && it.telefono == contacto.telefono) }
+                if (existingIdx >= 0) {
+                    list[existingIdx] = contacto
+                } else {
+                    if (list.size < 10) {
+                        list.add(contacto)
+                    }
+                }
+
+                val newArray = org.json.JSONArray()
+                list.forEach { newArray.put(it.toJson()) }
+                prefs[EMERGENCIA_CONTACTOS_KEY] = newArray.toString()
+            }
+        }
+    }
+
+    suspend fun saveEmergenciaContactosList(contactos: List<com.calendarioazulpixel.domain.model.ContactoItem>) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                val limitedList = contactos.take(10)
+                val newArray = org.json.JSONArray()
+                limitedList.forEach { newArray.put(it.toJson()) }
+                prefs[EMERGENCIA_CONTACTOS_KEY] = newArray.toString()
+            }
+        }
+    }
+
+    suspend fun deleteEmergenciaContacto(id: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                val jsonStr = prefs[EMERGENCIA_CONTACTOS_KEY] ?: "[]"
+                val list = mutableListOf<com.calendarioazulpixel.domain.model.ContactoItem>()
+                try {
+                    val jsonArray = org.json.JSONArray(jsonStr)
+                    for (i in 0 until jsonArray.length()) {
+                        list.add(com.calendarioazulpixel.domain.model.ContactoItem.fromJson(jsonArray.getJSONObject(i)))
+                    }
+                } catch (e: Exception) {}
+
+                list.removeAll { it.id == id }
+
+                val newArray = org.json.JSONArray()
+                list.forEach { newArray.put(it.toJson()) }
+                prefs[EMERGENCIA_CONTACTOS_KEY] = newArray.toString()
+            }
+        }
+    }
+
+    suspend fun saveSosButtonScale(scale: Int) {
+        val clamped = scale.coerceIn(64, 150)
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[SOS_BUTTON_SCALE_KEY] = clamped
+            }
+        }
+    }
+
+    suspend fun saveSosActivationHold(seconds: Int) {
+        val clamped = seconds.coerceIn(1, 5)
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[SOS_ACTIVATION_HOLD_KEY] = clamped
+            }
+        }
+    }
+
+    suspend fun saveSosCountdown(seconds: Int) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[SOS_COUNTDOWN_KEY] = seconds
+            }
+        }
+    }
+
+    suspend fun saveSosToggles(
+        gps: Boolean,
+        vibration: Boolean,
+        sound: Boolean,
+        visibleCountdown: Boolean
+    ) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[SOS_GPS_ENABLED_KEY] = gps
+                prefs[SOS_VIBRATION_ENABLED_KEY] = vibration
+                prefs[SOS_SOUND_ENABLED_KEY] = sound
+                prefs[SOS_VISIBLE_COUNTDOWN_KEY] = visibleCountdown
+            }
+        }
+    }
+
+    suspend fun saveSosSendMethod(method: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[SOS_SEND_METHOD_KEY] = method
+            }
+        }
+    }
+
+    suspend fun saveSosCustomMessage(message: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[SOS_CUSTOM_MESSAGE_KEY] = message
+            }
+        }
+    }
+
+    suspend fun saveSosSelectedContactIds(ids: List<String>) {
+        val max15 = ids.take(15)
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                val jsonArr = org.json.JSONArray()
+                max15.forEach { jsonArr.put(it) }
+                prefs[SOS_SELECTED_CONTACT_IDS_KEY] = jsonArr.toString()
+            }
+        }
+    }
+
+    suspend fun resetSosVisualConfig() {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[SOS_BUTTON_SCALE_KEY] = 100
+                prefs[SOS_ACTIVATION_HOLD_KEY] = 2
+                prefs[SOS_COUNTDOWN_KEY] = 5
+                prefs[SOS_GPS_ENABLED_KEY] = true
+                prefs[SOS_VIBRATION_ENABLED_KEY] = true
+                prefs[SOS_SOUND_ENABLED_KEY] = true
+                prefs[SOS_VISIBLE_COUNTDOWN_KEY] = true
+            }
+        }
+    }
+
+    suspend fun resetAllSosConfig() {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[SOS_BUTTON_SCALE_KEY] = 100
+                prefs[SOS_ACTIVATION_HOLD_KEY] = 2
+                prefs[SOS_COUNTDOWN_KEY] = 5
+                prefs[SOS_GPS_ENABLED_KEY] = true
+                prefs[SOS_VIBRATION_ENABLED_KEY] = true
+                prefs[SOS_SOUND_ENABLED_KEY] = true
+                prefs[SOS_VISIBLE_COUNTDOWN_KEY] = true
+                prefs[SOS_SEND_METHOD_KEY] = "WHATSAPP_SMS"
+                prefs[SOS_CUSTOM_MESSAGE_KEY] = DEFAULT_SOS_MESSAGE
+                prefs.remove(SOS_SELECTED_CONTACT_IDS_KEY)
             }
         }
     }
