@@ -37,7 +37,9 @@ import com.calendarioazulpixel.ui.screens.profile.AcercaDeScreen
 import com.calendarioazulpixel.ui.screens.profile.CentroAtencionScreen
 import com.calendarioazulpixel.ui.screens.profile.ContactarSoporteScreen
 import com.calendarioazulpixel.ui.screens.profile.BuzonSugerenciasScreen
+import com.calendarioazulpixel.ui.screens.profile.TamanoLetraPantallaScreen
 import com.calendarioazulpixel.ui.screens.sos.*
+import com.calendarioazulpixel.ui.screens.cuadrante.CuadranteZonaScreen
 import com.calendarioazulpixel.ui.screens.shifts.MisTurnosScreen
 import com.calendarioazulpixel.ui.theme.BluePrimary
 import com.calendarioazulpixel.ui.theme.BlueSecondary
@@ -66,8 +68,10 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     object GestionInstitucional : Screen("gestion_institucional", "Gestión Institucional")
     object DesprendiblePago : Screen("desprendible_pago", "Desprendible de Pago")
     object DirectorioEstablecimientos : Screen("directorio_establecimientos", "Directorio de Establecimientos")
+    object CuadranteZona : Screen("cuadrante_zona", "CAI en mi Zona")
     object MasOpciones : Screen("mas_opciones", "Más opciones")
     object Configuracion : Screen("configuracion", "Configuración")
+    object TamanoLetraPantalla : Screen("tamano_letra_pantalla", "Tamaño de letra y pantalla")
     object Administracion : Screen("administracion", "Administración")
     object Permutas : Screen("permutas", "Permutas")
     object RegistroPermuta : Screen("registro_permuta", "Registro de Permuta")
@@ -371,7 +375,15 @@ fun AppNavigation(initialRoute: String? = null) {
                 )
             }
             composable(Screen.Configuracion.route) { 
-                ConfiguracionScreen(onNavigateBack = { navController.popBackStack() }) 
+                ConfiguracionScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToTamanoLetraPantalla = { navController.navigate(Screen.TamanoLetraPantalla.route) }
+                ) 
+            }
+            composable(Screen.TamanoLetraPantalla.route) {
+                TamanoLetraPantallaScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
             }
             composable(Screen.Administracion.route) { 
                 AdministracionScreen(
@@ -493,6 +505,13 @@ fun AppNavigation(initialRoute: String? = null) {
                 ResultadoEmergenciaSosScreen(
                     locationResult = com.calendarioazulpixel.util.SosManager.lastLocationResult,
                     dispatchResultsList = com.calendarioazulpixel.util.SosManager.lastDispatchResults,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            // PANTALLA CAI EN MI ZONA
+            composable(Screen.CuadranteZona.route) {
+                CuadranteZonaScreen(
                     onNavigateBack = { navController.popBackStack() }
                 )
             }

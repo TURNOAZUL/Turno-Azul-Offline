@@ -18,7 +18,7 @@ data class AppFeature(
 
 object FeatureCatalog {
     val features = listOf(
-        AppFeature("contactos_emergencia", "Contactos de Emergencia", Icons.Default.NotificationsActive, Screen.ConfiguracionSos.route),
+        AppFeature("contactos_emergencia", "Contactos de Emergencia 📍 GPS", Icons.Default.NotificationsActive, Screen.ConfiguracionSos.route),
         AppFeature("gestion_institucional", "Gestión Institucional", Icons.Default.AccountBalance, Screen.GestionInstitucional.route),
         AppFeature("desprendible_pago", "Desprendible de Pago", Icons.Default.Receipt, Screen.DesprendiblePago.route),
         AppFeature("directorio_establecimientos", "Directorio", Icons.Default.Business, Screen.DirectorioEstablecimientos.route),
@@ -33,6 +33,7 @@ object FeatureCatalog {
         AppFeature("clima", "Clima", Icons.Default.Cloud, Screen.Clima.route),
         AppFeature("ayuda", "Ayuda", Icons.Default.HelpOutline, Screen.Ayuda.route),
         AppFeature("permutas", "Permutas", Icons.Default.SyncAlt, Screen.Permutas.route),
+        AppFeature("cuadrante_zona", "CAI en mi Zona", Icons.Default.Place, Screen.CuadranteZona.route),
         AppFeature("configuracion", "Configuración", Icons.Default.Settings, Screen.Configuracion.route)
     )
 

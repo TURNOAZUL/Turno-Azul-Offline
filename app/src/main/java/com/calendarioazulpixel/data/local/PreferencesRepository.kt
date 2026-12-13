@@ -49,8 +49,10 @@ class PreferencesRepository(private val context: Context) {
         val ENTRADA_10_KEY = stringPreferencesKey("entrada_10")
         val SALIDA_10_KEY = stringPreferencesKey("salida_10")
         
-        // Clave para tamaño de pantalla
+        // Clave para tamaño de pantalla y fuentes por porcentaje
         val SCREEN_SIZE_KEY = stringPreferencesKey("screen_size_config")
+        val SCREEN_SCALE_PERCENTAGE_KEY = intPreferencesKey("screen_scale_percentage")
+        val TEXT_SCALE_PERCENTAGE_KEY = intPreferencesKey("text_scale_percentage")
 
         // Clave para tema de la aplicación
         val THEME_MODE_KEY = stringPreferencesKey("theme_mode_config")
@@ -153,14 +155,26 @@ class PreferencesRepository(private val context: Context) {
     val entrada10: Flow<String> = context.dataStore.data.map { it[ENTRADA_10_KEY] ?: "7:00 AM" }
     val salida10: Flow<String> = context.dataStore.data.map { it[SALIDA_10_KEY] ?: "7:00 PM" }
     
-    // Leer configuración de tamaño de pantalla
+    // Leer configuración de tamaño de pantalla y fuentes por porcentaje (Rango 50% - 150%, Predeterminados: 75% Pantalla / 115% Letras)
     val screenSize: Flow<String> = context.dataStore.data.map { it[SCREEN_SIZE_KEY] ?: "NORMAL" }
+    val screenScalePercentage: Flow<Int> = context.dataStore.data.map { it[SCREEN_SCALE_PERCENTAGE_KEY] ?: 75 }
+    val textScalePercentage: Flow<Int> = context.dataStore.data.map { it[TEXT_SCALE_PERCENTAGE_KEY] ?: 115 }
 
-    // Guardar el tamaño de pantalla
+    // Guardar el tamaño de pantalla legacy
     suspend fun saveScreenSize(size: String) {
         withContext(NonCancellable) {
             context.dataStore.edit { prefs ->
                 prefs[SCREEN_SIZE_KEY] = size
+            }
+        }
+    }
+
+    // Guardar el tamaño de pantalla y de letras por porcentaje independiente
+    suspend fun saveDisplayScale(screenScale: Int, textScale: Int) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[SCREEN_SCALE_PERCENTAGE_KEY] = screenScale.coerceIn(50, 150)
+                prefs[TEXT_SCALE_PERCENTAGE_KEY] = textScale.coerceIn(50, 150)
             }
         }
     }

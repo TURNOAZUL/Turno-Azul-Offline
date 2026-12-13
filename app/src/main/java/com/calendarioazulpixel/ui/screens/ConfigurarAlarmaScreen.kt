@@ -133,50 +133,6 @@ fun ConfigurarAlarmaScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = BluePrimary)
             )
-        },
-        bottomBar = {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = Color.White,
-                shadowElevation = 8.dp
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                val config = AlarmConfig(
-                                    type = tipoAlarma,
-                                    enabled = initialConfig.enabled,
-                                    hour = hour,
-                                    minute = minute,
-                                    soundUri = soundUri,
-                                    soundName = soundName,
-                                    vibrate = vibrate,
-                                    name = if (tipoAlarma == "general") "Alarma General" else name.ifBlank { initialConfig.name },
-                                    repeatMode = repeatMode,
-                                    repeatDays = repeatDays,
-                                    snoozeEnabled = snoozeEnabled,
-                                    snoozeIntervalMinutes = snoozeIntervalMinutes,
-                                    snoozeMaxCount = snoozeMaxCount
-                                )
-                                repository.saveAlarmConfig(config)
-                                AlarmSyncManager.syncCurrentState(context)
-                                onNavigateBack()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = BluePrimary),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Guardar configuración", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    }
-                }
-            }
         }
     ) { paddingValues ->
         Column(
@@ -271,6 +227,42 @@ fun ConfigurarAlarmaScreen(
                             color = BluePrimary
                         )
                     }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // BOTÓN GUARDAR CONFIGURACIÓN UBICADO JUSTO DEBAJO DE LA HORA
+                Button(
+                    onClick = {
+                        scope.launch {
+                            val config = AlarmConfig(
+                                type = tipoAlarma,
+                                enabled = true, // ACTIVADA AUTOMÁTICAMENTE AL GUARDAR
+                                hour = hour,
+                                minute = minute,
+                                soundUri = soundUri,
+                                soundName = soundName,
+                                vibrate = vibrate,
+                                name = if (tipoAlarma == "general") "Alarma General" else name.ifBlank { initialConfig.name },
+                                repeatMode = repeatMode,
+                                repeatDays = repeatDays,
+                                snoozeEnabled = snoozeEnabled,
+                                snoozeIntervalMinutes = snoozeIntervalMinutes,
+                                snoozeMaxCount = snoozeMaxCount
+                            )
+                            repository.saveAlarmConfig(config)
+                            AlarmSyncManager.syncCurrentState(context)
+                            Toast.makeText(context, "Alarma guardada y activada", Toast.LENGTH_SHORT).show()
+                            onNavigateBack()
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = BluePrimary),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Guardar configuración", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
             }
 
@@ -530,6 +522,27 @@ fun ConfigurarAlarmaScreen(
                 hour = h
                 minute = m
                 showWheelTimePicker = false
+                // ACTIVAR Y GUARDAR INMEDIATAMENTE AL PULSAR OK
+                scope.launch {
+                    val config = AlarmConfig(
+                        type = tipoAlarma,
+                        enabled = true, // ACTIVACIÓN AUTOMÁTICA
+                        hour = h,
+                        minute = m,
+                        soundUri = soundUri,
+                        soundName = soundName,
+                        vibrate = vibrate,
+                        name = if (tipoAlarma == "general") "Alarma General" else name.ifBlank { initialConfig.name },
+                        repeatMode = repeatMode,
+                        repeatDays = repeatDays,
+                        snoozeEnabled = snoozeEnabled,
+                        snoozeIntervalMinutes = snoozeIntervalMinutes,
+                        snoozeMaxCount = snoozeMaxCount
+                    )
+                    repository.saveAlarmConfig(config)
+                    AlarmSyncManager.syncCurrentState(context)
+                    Toast.makeText(context, "Alarma configurada y activada", Toast.LENGTH_SHORT).show()
+                }
             },
             onDismiss = {
                 showWheelTimePicker = false

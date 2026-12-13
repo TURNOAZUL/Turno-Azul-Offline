@@ -20,7 +20,6 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import com.calendarioazulpixel.data.local.PreferencesRepository
 import com.calendarioazulpixel.util.AlarmSyncManager
-import com.calendarioazulpixel.domain.model.ScreenSizeOption
 import com.calendarioazulpixel.ui.navigation.AppNavigation
 import com.calendarioazulpixel.ui.theme.CalendarioAzulTheme
 import com.google.firebase.FirebaseApp
@@ -47,19 +46,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             val repository = remember { PreferencesRepository(context) }
-            val screenSizeName by repository.screenSize.collectAsState(initial = ScreenSizeOption.NORMAL.name)
-            
-            val scaleFactor = try {
-                ScreenSizeOption.valueOf(screenSizeName).scaleFactor
-            } catch (e: Exception) {
-                1.0f
-            }
+            val screenScalePct by repository.screenScalePercentage.collectAsState(initial = 75)
+            val textScalePct by repository.textScalePercentage.collectAsState(initial = 115)
 
-            // Calculamos la densidad base del sistema para no multiplicar sobre multiplicaciones
+            // Calculamos la densidad base del sistema multiplicada por los porcentajes independientes
             val baseDensityObj = Density(context)
             val customDensity = Density(
-                density = baseDensityObj.density * scaleFactor,
-                fontScale = baseDensityObj.fontScale // Se conserva original para que DP y SP crezcan de forma idéntica
+                density = baseDensityObj.density * (screenScalePct / 100f),
+                fontScale = baseDensityObj.fontScale * (textScalePct / 100f)
             )
 
             val themeMode by repository.themeMode.collectAsState(initial = "LIGHT")

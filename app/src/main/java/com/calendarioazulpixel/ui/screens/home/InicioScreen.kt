@@ -866,25 +866,44 @@ fun AccesosRapidosSection(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = 12.dp),
+                                        .padding(horizontal = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.NotificationsActive,
                                         contentDescription = null,
                                         tint = Color(0xFFEF5350),
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = feature.title,
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = BluePrimary,
-                                        maxLines = 2,
-                                        lineHeight = 14.sp,
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Contactos de Emergencia",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = BluePrimary,
+                                            maxLines = 2,
+                                            lineHeight = 13.sp,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Icon(
+                                            imageVector = Icons.Default.LocationOn,
+                                            contentDescription = null,
+                                            tint = Color(0xFFEF5350),
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(1.dp))
+                                        Text(
+                                            text = "GPS",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFFEF5350)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -956,7 +975,7 @@ data class BottomSheetOption(val title: String, val subtitle: String, val icon: 
 fun OpcionesBottomSheet(esAdministrador: Boolean, onNavigate: (String) -> Unit) {
     val context = LocalContext.current
     val opciones = mutableListOf(
-        BottomSheetOption("Contactos de emergencia", "Respaldo, grupos y avisos directos.", Icons.Default.NotificationsActive, Screen.ConfiguracionSos.route),
+        BottomSheetOption("Contactos de emergencia 📍 GPS", "Respaldo, grupos y avisos directos.", Icons.Default.NotificationsActive, Screen.ConfiguracionSos.route),
         BottomSheetOption("Permutas", "Solicita o busca permutas disponibles.", Icons.Default.SyncAlt, Screen.Permutas.route),
         BottomSheetOption("Mi calendario", "Consultar fechas y turnos.", Icons.Default.CalendarMonth, Screen.Calendario.route),
         BottomSheetOption("Compensatorios", "Permisos, solicitudes y estados.", Icons.Default.Assignment, Screen.Compensatorios.route),
