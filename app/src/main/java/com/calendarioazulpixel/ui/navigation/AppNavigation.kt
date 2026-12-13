@@ -62,7 +62,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     object Servicios : Screen("servicios", "Servicios")
     object Contactos : Screen("contactos", "Contactos")
     object Chats : Screen("chats", "Chats")
-    object Alarmas : Screen("alarmas", "Alarmas")
+    object Alarmas : Screen("alarmas", "Alarma")
     object Clima : Screen("clima", "Clima")
     object Ayuda : Screen("ayuda", "Ayuda")
     object GestionInstitucional : Screen("gestion_institucional", "Gestión Institucional")

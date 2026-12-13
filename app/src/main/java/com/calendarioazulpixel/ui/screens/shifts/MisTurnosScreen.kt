@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -275,6 +276,51 @@ fun MisTurnosScreen() {
                         else -> {}
                     }
                     Spacer(modifier = Modifier.height(16.dp))
+
+                    // BOTÓN GUARDAR CONFIGURACIÓN 12x24 DEBAJO DE LA SELECCIÓN DE SUBTURNOS
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                repository.saveTurnoConfig(
+                                    tipoTurno = activeTab.name,
+                                    compania = selectedCompania.name,
+                                    dEntrada = diaEntrada,
+                                    dSalida = diaSalida,
+                                    nEntrada = nocheEntrada,
+                                    nSalida = nocheSalida,
+                                    subDia = selectedSubturnoDia,
+                                    subNoche = selectedSubturnoNoche,
+                                    refDia = refDateDia,
+                                    refNoche = refDateNoche
+                                )
+                                val alarmDates = TurnoAlarmUtils.calculateFutureAlarms(
+                                    tipoTurno = activeTab,
+                                    compania = selectedCompania,
+                                    dEntrada = diaEntrada, dSalida = diaSalida, nEntrada = nocheEntrada, nSalida = nocheSalida,
+                                    entrada24 = entrada24, salida24 = salida24,
+                                    entrada10 = entrada10, salida10 = salida10,
+                                    subDia = selectedSubturnoDia, subNoche = selectedSubturnoNoche,
+                                    refDia = refDateDia, refNoche = refDateNoche,
+                                    sub24 = selectedSubturno24, ref24 = refDate24
+                                )
+                                Toast.makeText(context, "Configuración guardada", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .background(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(BluePrimary, BlueSecondary)
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            ),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Guardar configuración", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
                 
                 // Horarios editables con selectores
@@ -293,48 +339,7 @@ fun MisTurnosScreen() {
                         SimpleDropdown(label = "Entrada", value = nocheEntrada, onClick = { activeTimePicker = TimePickerType.NOCHE_ENTRADA }, modifier = Modifier.weight(1f))
                         SimpleDropdown(label = "Salida", value = nocheSalida, onClick = { activeTimePicker = TimePickerType.NOCHE_SALIDA }, modifier = Modifier.weight(1f))
                     }
-                    Spacer(modifier = Modifier.height(32.dp))
-                }
-                
-                // Botón Guardar 12x24
-                item {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                repository.saveTurnoConfig(
-                                    tipoTurno = activeTab.name,
-                                    compania = selectedCompania.name,
-                                    dEntrada = diaEntrada,
-                                    dSalida = diaSalida,
-                                    nEntrada = nocheEntrada,
-                                    nSalida = nocheSalida,
-                                    subDia = selectedSubturnoDia,
-                                    subNoche = selectedSubturnoNoche,
-                                    refDia = refDateDia,
-                                    refNoche = refDateNoche
-                                )
-                                // Llamamos al utilitario lógico de las alarmas (Etapa 2.1)
-                                val alarmDates = TurnoAlarmUtils.calculateFutureAlarms(
-                                    tipoTurno = activeTab,
-                                    compania = selectedCompania,
-                                    dEntrada = diaEntrada, dSalida = diaSalida, nEntrada = nocheEntrada, nSalida = nocheSalida,
-                                    entrada24 = entrada24, salida24 = salida24,
-                                    entrada10 = entrada10, salida10 = salida10,
-                                    subDia = selectedSubturnoDia, subNoche = selectedSubturnoNoche,
-                                    refDia = refDateDia, refNoche = refDateNoche,
-                                    sub24 = selectedSubturno24, ref24 = refDate24
-                                )
-                                // Por ahora el resultado no se usa (Etapa 3 será el destino)
-                                Toast.makeText(context, "Configuración guardada", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = BlueSecondary),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Guardar configuración", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
             } else if (activeTab == TipoTurno.VEINTICUATRO_CUARENTA_OCHO) {
                 // UI PARA 24H x 48H
@@ -434,21 +439,8 @@ fun MisTurnosScreen() {
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
-                }
 
-                // Horarios editables con selectores
-                item {
-                    Text("💼 Horario de trabajo", fontWeight = FontWeight.Bold, color = BluePrimary)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        SimpleDropdown(label = "Entrada", value = entrada24, onClick = { activeTimePicker = TimePickerType.ENTRADA_24 }, modifier = Modifier.weight(1f))
-                        SimpleDropdown(label = "Salida (Día siguiente)", value = salida24, onClick = { activeTimePicker = TimePickerType.SALIDA_24 }, modifier = Modifier.weight(1f))
-                    }
-                    Spacer(modifier = Modifier.height(32.dp))
-                }
-
-                // Botón Guardar 24x48
-                item {
+                    // BOTÓN GUARDAR CONFIGURACIÓN 24x48 DEBAJO DE LA SELECCIÓN DE SUBTURNOS
                     Button(
                         onClick = {
                             scope.launch {
@@ -463,13 +455,32 @@ fun MisTurnosScreen() {
                                 Toast.makeText(context, "Configuración 24H x 48H guardada", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = BlueSecondary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .background(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(BluePrimary, BlueSecondary)
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            ),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Guardar configuración", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Guardar configuración", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+
+                // Horarios editables con selectores
+                item {
+                    Text("💼 Horario de trabajo", fontWeight = FontWeight.Bold, color = BluePrimary)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        SimpleDropdown(label = "Entrada", value = entrada24, onClick = { activeTimePicker = TimePickerType.ENTRADA_24 }, modifier = Modifier.weight(1f))
+                        SimpleDropdown(label = "Salida (Día siguiente)", value = salida24, onClick = { activeTimePicker = TimePickerType.SALIDA_24 }, modifier = Modifier.weight(1f))
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
             } else if (activeTab == TipoTurno.DIEZ_CINCO) {
                 // UI PARA 10D x 5D
@@ -506,21 +517,8 @@ fun MisTurnosScreen() {
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
-                }
 
-                // Horarios editables con selectores
-                item {
-                    Text("💼 Horario de trabajo", fontWeight = FontWeight.Bold, color = BluePrimary)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        SimpleDropdown(label = "Entrada", value = entrada10, onClick = { activeTimePicker = TimePickerType.ENTRADA_10 }, modifier = Modifier.weight(1f))
-                        SimpleDropdown(label = "Salida", value = salida10, onClick = { activeTimePicker = TimePickerType.SALIDA_10 }, modifier = Modifier.weight(1f))
-                    }
-                    Spacer(modifier = Modifier.height(32.dp))
-                }
-
-                // Botón Guardar 10Dx5D
-                item {
+                    // BOTÓN GUARDAR CONFIGURACIÓN 10Dx5D DEBAJO DE LA SELECCIÓN DE COMPAÑÍA
                     Button(
                         onClick = {
                             scope.launch {
@@ -533,13 +531,32 @@ fun MisTurnosScreen() {
                                 Toast.makeText(context, "Configuración 10D × 5D guardada", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = BlueSecondary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .background(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(BluePrimary, BlueSecondary)
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            ),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Guardar configuración", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Guardar configuración", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+
+                // Horarios editables con selectores
+                item {
+                    Text("💼 Horario de trabajo", fontWeight = FontWeight.Bold, color = BluePrimary)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        SimpleDropdown(label = "Entrada", value = entrada10, onClick = { activeTimePicker = TimePickerType.ENTRADA_10 }, modifier = Modifier.weight(1f))
+                        SimpleDropdown(label = "Salida", value = salida10, onClick = { activeTimePicker = TimePickerType.SALIDA_10 }, modifier = Modifier.weight(1f))
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
             }
         }

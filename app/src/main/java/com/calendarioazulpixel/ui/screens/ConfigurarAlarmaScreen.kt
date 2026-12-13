@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.sp
 import com.calendarioazulpixel.data.local.PreferencesRepository
 import com.calendarioazulpixel.domain.model.AlarmConfig
 import com.calendarioazulpixel.ui.theme.BluePrimary
+import com.calendarioazulpixel.ui.theme.BlueSecondary
+import androidx.compose.ui.graphics.Brush
 import com.calendarioazulpixel.util.AlarmSyncManager
 import kotlinx.coroutines.launch
 
@@ -231,7 +233,7 @@ fun ConfigurarAlarmaScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // BOTÓN GUARDAR CONFIGURACIÓN UBICADO JUSTO DEBAJO DE LA HORA
+                // BOTÓN GUARDAR CONFIGURACIÓN UBICADO JUSTO DEBAJO DE LA HORA CON DEGRADADO AZUL INSTITUCIONAL
                 Button(
                     onClick = {
                         scope.launch {
@@ -258,8 +260,14 @@ fun ConfigurarAlarmaScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = BluePrimary),
+                        .height(48.dp)
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(BluePrimary, BlueSecondary)
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text("Guardar configuración", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)

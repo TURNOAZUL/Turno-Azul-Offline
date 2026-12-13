@@ -29,7 +29,7 @@ object FeatureCatalog {
         AppFeature("contactos", "Contactos", Icons.Default.Group, Screen.Contactos.route),
         AppFeature("novedades", "Novedades", Icons.Default.Notifications, Screen.Novedades.route),
         AppFeature("chats", "Chats", Icons.Default.Chat, Screen.Chats.route),
-        AppFeature("alarmas", "Alarmas", Icons.Default.Alarm, Screen.Alarmas.route),
+        AppFeature("alarmas", "Alarma", Icons.Default.Alarm, Screen.Alarmas.route),
         AppFeature("clima", "Clima", Icons.Default.Cloud, Screen.Clima.route),
         AppFeature("ayuda", "Ayuda", Icons.Default.HelpOutline, Screen.Ayuda.route),
         AppFeature("permutas", "Permutas", Icons.Default.SyncAlt, Screen.Permutas.route),
