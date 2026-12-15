@@ -123,21 +123,11 @@ class AlarmRingService : Service() {
             autoStopHandler?.postDelayed(autoStopRunnable!!, durationMinutes * 60 * 1000L)
         }
 
-        if (soundUri.isNotEmpty()) {
-            try {
-                mediaPlayer = MediaPlayer().apply {
-                    setDataSource(this@AlarmRingService, Uri.parse(soundUri))
-                    setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ALARM)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                    isLooping = true
-                    prepare()
-                    start()
-                }
-            } catch (e: Exception) { Log.e("AlarmRingService", "Error reproduciendo sonido", e) }
+        val defaultUriStr = "android.resource://${packageName}/${com.calendarioazulpixel.R.raw.turno_azul_default}"
+        val targetUriStr = if (soundUri == "Silencioso") "" else if (soundUri.isBlank()) defaultUriStr else soundUri
+
+        if (targetUriStr.isNotEmpty()) {
+            reproducirSonidoAlarma(targetUriStr, defaultUriStr)
         }
 
         if (vibrate) {
@@ -171,6 +161,34 @@ class AlarmRingService : Service() {
         
         stopForeground(true)
         stopSelf()
+    }
+
+    private fun reproducirSonidoAlarma(uriToPlay: String, defaultFallbackUri: String, isFallbackAttempt: Boolean = false) {
+        try {
+            try {
+                mediaPlayer?.stop()
+                mediaPlayer?.release()
+            } catch (e: Exception) {}
+            
+            mediaPlayer = MediaPlayer().apply {
+                setDataSource(this@AlarmRingService, Uri.parse(uriToPlay))
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                isLooping = true
+                prepare()
+                start()
+            }
+        } catch (e: Exception) {
+            Log.e("AlarmRingService", "Error reproduciendo sonido: $uriToPlay", e)
+            if (!isFallbackAttempt && uriToPlay != defaultFallbackUri) {
+                // Recuperación segura: Fallback al tono predeterminado interno de Turno Azul
+                reproducirSonidoAlarma(defaultFallbackUri, defaultFallbackUri, isFallbackAttempt = true)
+            }
+        }
     }
 
     private fun createNotificationChannel() {

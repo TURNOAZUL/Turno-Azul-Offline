@@ -104,6 +104,7 @@ class PreferencesRepository(private val context: Context) {
         fun getAlarmMinuteKey(type: String) = intPreferencesKey("${type}_alarm_minute")
         fun getAlarmSoundUriKey(type: String) = stringPreferencesKey("${type}_alarm_sound_uri")
         fun getAlarmSoundNameKey(type: String) = stringPreferencesKey("${type}_alarm_sound_name")
+        const val DEFAULT_SOUND_NAME = "Turno Azul Predeterminado"
         fun getAlarmVibrateKey(type: String) = booleanPreferencesKey("${type}_alarm_vibrate")
         fun getAlarmRepeatKey(type: String) = intPreferencesKey("${type}_alarm_repeat")
         fun getAlarmDurationKey(type: String) = intPreferencesKey("${type}_alarm_duration")
@@ -635,13 +636,20 @@ class PreferencesRepository(private val context: Context) {
             emptyList()
         }
         
+        val defaultSoundUri = "android.resource://${context.packageName}/${com.calendarioazulpixel.R.raw.turno_azul_default}"
+        val rawSoundUri = prefs[getAlarmSoundUriKey(normType)]
+        val rawSoundName = prefs[getAlarmSoundNameKey(normType)]
+
+        val resolvedSoundUri = if (rawSoundUri == null) defaultSoundUri else rawSoundUri
+        val resolvedSoundName = if (rawSoundName == null || rawSoundName == "Tono predeterminado") DEFAULT_SOUND_NAME else rawSoundName
+
         com.calendarioazulpixel.domain.model.AlarmConfig(
             type = type,
             enabled = prefs[getAlarmEnabledKey(normType)] ?: false,
             hour = prefs[getAlarmHourKey(normType)] ?: defaultHour,
             minute = prefs[getAlarmMinuteKey(normType)] ?: defaultMin,
-            soundUri = prefs[getAlarmSoundUriKey(normType)] ?: "",
-            soundName = prefs[getAlarmSoundNameKey(normType)] ?: "Tono predeterminado",
+            soundUri = resolvedSoundUri,
+            soundName = resolvedSoundName,
             vibrate = prefs[getAlarmVibrateKey(normType)] ?: true,
             repeatInterval = prefs[getAlarmRepeatKey(normType)] ?: 0,
             durationMinutes = prefs[getAlarmDurationKey(normType)] ?: 5,

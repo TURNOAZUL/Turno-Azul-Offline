@@ -977,15 +977,10 @@ fun OpcionesBottomSheet(esAdministrador: Boolean, onNavigate: (String) -> Unit) 
     val opciones = mutableListOf(
         BottomSheetOption("Contactos de emergencia 📍 GPS", "Respaldo, grupos y avisos directos.", Icons.Default.NotificationsActive, Screen.ConfiguracionSos.route),
         BottomSheetOption("Permutas", "Solicita o busca permutas disponibles.", Icons.Default.SyncAlt, Screen.Permutas.route),
-        BottomSheetOption("Mi calendario", "Consultar fechas y turnos.", Icons.Default.CalendarMonth, Screen.Calendario.route),
         BottomSheetOption("Compensatorios", "Permisos, solicitudes y estados.", Icons.Default.Assignment, Screen.Compensatorios.route),
-        BottomSheetOption("Novedades", "Avisos y novedades laborales.", Icons.Default.Notifications, Screen.Novedades.route),
         BottomSheetOption("Mis turnos", "Configurar ciclos y horarios.", Icons.Default.FormatListBulleted, Screen.Turnos.route),
-        BottomSheetOption("Mis servicios", "Hospitales, garitas y otros puestos.", Icons.Default.Security, Screen.Servicios.route),
         BottomSheetOption("Contactos", "Jefes y compañeros.", Icons.Default.Group, Screen.Contactos.route),
-        BottomSheetOption("Chats", "Conversaciones entre usuarios autorizados.", Icons.Default.Chat, Screen.Chats.route),
         BottomSheetOption("Alarmas y recordatorios", "Recordar turnos, firmas y permisos.", Icons.Default.Alarm, Screen.Alarmas.route),
-        BottomSheetOption("Clima", "Consultar el pronóstico de la ubicación elegida.", Icons.Default.Cloud, Screen.Clima.route),
         BottomSheetOption("Ayuda", "Consultar asistencia y enviar alertas.", Icons.Default.HelpOutline, Screen.Ayuda.route),
         BottomSheetOption("Configuración", "Preferencias, notificaciones y privacidad.", Icons.Default.Settings, Screen.Configuracion.route),
         // Botón especial para personalizar accesos rápidos

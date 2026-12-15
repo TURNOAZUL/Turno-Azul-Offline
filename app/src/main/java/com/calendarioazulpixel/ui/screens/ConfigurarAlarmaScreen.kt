@@ -69,8 +69,9 @@ fun ConfigurarAlarmaScreen(
     var name by remember(initialConfig) { mutableStateOf(if (tipoAlarma == "general" || tipoAlarma == "general_24") "Alarma General" else initialConfig.name) }
     var hour by remember(initialConfig) { mutableStateOf(initialConfig.hour) }
     var minute by remember(initialConfig) { mutableStateOf(initialConfig.minute) }
-    var soundUri by remember(initialConfig) { mutableStateOf(initialConfig.soundUri) }
-    var soundName by remember(initialConfig) { mutableStateOf(initialConfig.soundName) }
+    val defaultAppSoundUri = "android.resource://${context.packageName}/${com.calendarioazulpixel.R.raw.turno_azul_default}"
+    var soundUri by remember(initialConfig) { mutableStateOf(initialConfig.soundUri.ifEmpty { defaultAppSoundUri }) }
+    var soundName by remember(initialConfig) { mutableStateOf(if (initialConfig.soundName.isBlank() || initialConfig.soundName == "Tono predeterminado") "Turno Azul Predeterminado" else initialConfig.soundName) }
     var vibrate by remember(initialConfig) { mutableStateOf(initialConfig.vibrate) }
     var repeatMode by remember(initialConfig) { mutableStateOf(initialConfig.repeatMode) }
     var repeatDays by remember(initialConfig) { mutableStateOf(initialConfig.repeatDays) }
