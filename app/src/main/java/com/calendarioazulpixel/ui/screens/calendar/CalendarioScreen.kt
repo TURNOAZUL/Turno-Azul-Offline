@@ -154,7 +154,54 @@ fun CalendarioScreen() {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Mi calendario", color = Color.White, fontWeight = FontWeight.Bold) },
+                title = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Mi calendario",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp
+                        )
+
+                        val companiaColor = when (compania) {
+                            Compania.AMARILLA -> Color(0xFFFFD54F)
+                            Compania.ROJA -> Color(0xFFEF5350)
+                            Compania.AZUL -> Color(0xFF42A5F5)
+                            Compania.ORION -> Color(0xFF9575CD)
+                            Compania.BRAVO -> Color(0xFF4DB6AC)
+                        }
+                        val companiaNombre = "C. ${compania.name.lowercase().replaceFirstChar { it.uppercase() }}"
+
+                        Surface(
+                            color = Color.White.copy(alpha = 0.18f),
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier.padding(end = 8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(companiaColor)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = companiaNombre,
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = BluePrimary)
             )
         }

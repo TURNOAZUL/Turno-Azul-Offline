@@ -1,5 +1,6 @@
 package com.calendarioazulpixel.ui.screens
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -7,6 +8,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -16,24 +18,27 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.calendarioazulpixel.NotificationHelper
 import com.calendarioazulpixel.ui.theme.BackgroundLight
 import com.calendarioazulpixel.ui.theme.BluePrimary
 import com.google.firebase.auth.FirebaseAuth
-import android.app.Activity
-import androidx.compose.ui.platform.LocalContext
-import com.calendarioazulpixel.NotificationHelper
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuthScreen(onLoginSuccess: () -> Unit) {
     var isLogin by remember { mutableStateOf(true) } // true para Login, false para Registro
+    var loginMethod by remember { mutableIntStateOf(0) } // 0 = Correo electrónico, 1 = Número de celular
     var email by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     val activityContext = LocalContext.current as? Activity
@@ -70,7 +75,7 @@ fun AuthScreen(onLoginSuccess: () -> Unit) {
             fontSize = 16.sp,
             color = Color.DarkGray
         )
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
         // Tarjeta de Formulario
         Card(
@@ -80,10 +85,10 @@ fun AuthScreen(onLoginSuccess: () -> Unit) {
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Selector de modo
+                // Selector de modo (Ingresar vs Registrar Datos)
                 TabRow(
                     selectedTabIndex = if (isLogin) 0 else 1,
                     containerColor = Color.Transparent,
@@ -111,21 +116,85 @@ fun AuthScreen(onLoginSuccess: () -> Unit) {
                         text = { Text("Registrar Datos", color = if (!isLogin) BluePrimary else Color.DarkGray, fontWeight = FontWeight.Bold) }
                     )
                 }
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
-                // Campo Correo
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text("Correo electrónico", color = Color.DarkGray) },
-                    textStyle = LocalTextStyle.current.copy(color = Color.Black),
-                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = BluePrimary) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    singleLine = true
-                )
-                Spacer(modifier = Modifier.height(16.dp))
+                // Selector de Método de Ingreso (Correo vs Celular en Modo Login)
+                if (isLogin) {
+                    SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp)
+                    ) {
+                        SegmentedButton(
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                            onClick = {
+                                loginMethod = 0
+                                errorMessage = null
+                            },
+                            selected = loginMethod == 0
+                        ) {
+                            Text("Correo", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        SegmentedButton(
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                            onClick = {
+                                loginMethod = 1
+                                errorMessage = null
+                            },
+                            selected = loginMethod == 1
+                        ) {
+                            Text("Celular", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                // Campo Correo o Celular según selección
+                if (isLogin && loginMethod == 1) {
+                    // CAMPO NÚMERO DE CELULAR
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { phone = it },
+                        label = { Text("Número de celular (ej. 3001234567)", color = Color.DarkGray) },
+                        textStyle = LocalTextStyle.current.copy(color = Color.Black),
+                        leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = BluePrimary) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true
+                    )
+                } else {
+                    // CAMPO CORREO ELECTRÓNICO (HABITUAL Y REGISTRO)
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text("Correo electrónico", color = Color.DarkGray) },
+                        textStyle = LocalTextStyle.current.copy(color = Color.Black),
+                        leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = BluePrimary) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        singleLine = true
+                    )
+                }
+
+                // Campo Celular Opcional al Registrar
+                if (!isLogin) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { phone = it },
+                        label = { Text("Celular (opcional para ingreso por teléfono)", color = Color.DarkGray) },
+                        textStyle = LocalTextStyle.current.copy(color = Color.Black),
+                        leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = BluePrimary) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // Campo Contraseña
                 OutlinedTextField(
@@ -149,7 +218,7 @@ fun AuthScreen(onLoginSuccess: () -> Unit) {
 
                 // Confirmar contraseña (sólo registro)
                 if (!isLogin) {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     OutlinedTextField(
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it },
@@ -170,12 +239,12 @@ fun AuthScreen(onLoginSuccess: () -> Unit) {
                     )
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 // Mensaje de Error
                 if (errorMessage != null) {
-                    Text(text = errorMessage!!, color = Color.Red, fontSize = 14.sp)
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(text = errorMessage!!, color = Color.Red, fontSize = 13.sp)
+                    Spacer(modifier = Modifier.height(14.dp))
                 }
 
                 // Botón Acción
@@ -186,38 +255,120 @@ fun AuthScreen(onLoginSuccess: () -> Unit) {
                             errorMessage = "Esta función necesita conexión a internet. Tus demás funciones siguen disponibles si ya habías iniciado sesión."
                             return@Button
                         }
-                        if (email.isBlank() || password.isBlank()) {
-                            errorMessage = "Por favor, completa todos los campos."
-                            return@Button
-                        }
-                        if (!isLogin && password != confirmPassword) {
-                            errorMessage = "Las contraseñas no coinciden."
-                            return@Button
-                        }
-                        if (password.length < 6) {
-                            errorMessage = "La contraseña debe tener al menos 6 caracteres."
-                            return@Button
+
+                        val cleanPhone = phone.trim().replace(Regex("[^0-9+]"), "")
+
+                        if (isLogin) {
+                            if (loginMethod == 0 && email.isBlank()) {
+                                errorMessage = "Por favor, ingresa tu correo electrónico."
+                                return@Button
+                            }
+                            if (loginMethod == 1 && cleanPhone.isBlank()) {
+                                errorMessage = "Por favor, ingresa tu número de celular."
+                                return@Button
+                            }
+                            if (password.isBlank()) {
+                                errorMessage = "Por favor, ingresa tu contraseña."
+                                return@Button
+                            }
+                        } else {
+                            if (email.isBlank() && cleanPhone.isBlank()) {
+                                errorMessage = "Por favor, ingresa tu correo electrónico o celular."
+                                return@Button
+                            }
+                            if (password.isBlank()) {
+                                errorMessage = "Por favor, ingresa una contraseña."
+                                return@Button
+                            }
+                            if (password != confirmPassword) {
+                                errorMessage = "Las contraseñas no coinciden."
+                                return@Button
+                            }
+                            if (password.length < 6) {
+                                errorMessage = "La contraseña debe tener al menos 6 caracteres."
+                                return@Button
+                            }
                         }
 
                         isLoading = true
+
                         if (isLogin) {
-                            auth.signInWithEmailAndPassword(email.trim(), password)
-                                .addOnCompleteListener { task ->
-                                    isLoading = false
-                                    if (task.isSuccessful) {
-                                        try {
-                                            activityContext?.let { NotificationHelper.askForNotificationPermission(it) }
-                                        } catch (e: Exception) {}
-                                        onLoginSuccess()
-                                    } else {
-                                        errorMessage = task.exception?.localizedMessage ?: "Error al iniciar sesión."
+                            if (loginMethod == 0) {
+                                // INGRESO CON CORREO TRADICIONAL (100% INTACTO)
+                                auth.signInWithEmailAndPassword(email.trim(), password)
+                                    .addOnCompleteListener { task ->
+                                        isLoading = false
+                                        if (task.isSuccessful) {
+                                            try {
+                                                activityContext?.let { NotificationHelper.askForNotificationPermission(it) }
+                                            } catch (e: Exception) {}
+                                            onLoginSuccess()
+                                        } else {
+                                            errorMessage = task.exception?.localizedMessage ?: "Error al iniciar sesión."
+                                        }
                                     }
-                                }
+                            } else {
+                                // INGRESO CON NÚMERO DE CELULAR
+                                val syntheticEmail = "${cleanPhone}@celular.turnoazul.app"
+                                FirebaseFirestore.getInstance().collection("users")
+                                    .whereEqualTo("celular", cleanPhone)
+                                    .limit(1)
+                                    .get()
+                                    .addOnSuccessListener { querySnapshot ->
+                                        val resolvedEmail = if (!querySnapshot.isEmpty) {
+                                            querySnapshot.documents[0].getString("email") ?: syntheticEmail
+                                        } else {
+                                            syntheticEmail
+                                        }
+
+                                        auth.signInWithEmailAndPassword(resolvedEmail, password)
+                                            .addOnCompleteListener { task ->
+                                                isLoading = false
+                                                if (task.isSuccessful) {
+                                                    try {
+                                                        activityContext?.let { NotificationHelper.askForNotificationPermission(it) }
+                                                    } catch (e: Exception) {}
+                                                    onLoginSuccess()
+                                                } else {
+                                                    errorMessage = task.exception?.localizedMessage ?: "Error al iniciar sesión con celular."
+                                                }
+                                            }
+                                    }
+                                    .addOnFailureListener {
+                                        auth.signInWithEmailAndPassword(syntheticEmail, password)
+                                            .addOnCompleteListener { task ->
+                                                isLoading = false
+                                                if (task.isSuccessful) {
+                                                    try {
+                                                        activityContext?.let { NotificationHelper.askForNotificationPermission(it) }
+                                                    } catch (e: Exception) {}
+                                                    onLoginSuccess()
+                                                } else {
+                                                    errorMessage = task.exception?.localizedMessage ?: "Error al iniciar sesión con celular."
+                                                }
+                                            }
+                                    }
+                            }
                         } else {
-                            auth.createUserWithEmailAndPassword(email.trim(), password)
+                            // REGISTRO DE DATOS
+                            val finalRegEmail = if (email.isNotBlank()) email.trim() else "${cleanPhone}@celular.turnoazul.app"
+                            auth.createUserWithEmailAndPassword(finalRegEmail, password)
                                 .addOnCompleteListener { task ->
                                     isLoading = false
                                     if (task.isSuccessful) {
+                                        val uid = auth.currentUser?.uid
+                                        if (uid != null) {
+                                            val userMap = mutableMapOf<String, Any>(
+                                                "email" to finalRegEmail
+                                            )
+                                            if (cleanPhone.isNotBlank()) {
+                                                userMap["celular"] = cleanPhone
+                                            }
+                                            FirebaseFirestore.getInstance().collection("users")
+                                                .document(uid)
+                                                .set(userMap, SetOptions.merge())
+                                        }
+
                                         try {
                                             activityContext?.let { NotificationHelper.askForNotificationPermission(it) }
                                         } catch (e: Exception) {}
@@ -228,7 +379,9 @@ fun AuthScreen(onLoginSuccess: () -> Unit) {
                                 }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = BluePrimary),
                     enabled = !isLoading
