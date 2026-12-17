@@ -186,24 +186,20 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
         sub24, ref24
     )
 
-    // Determinar las 3 próximas JORNADAS LABORALES (sin repetir LIBRE)
-    val proximosWorkShifts = remember(todayMillis, tipoTurno, compania, dEntrada, dSalida, nEntrada, nSalida, entrada24, salida24, entrada10, salida10, subDia, subNoche, refDia, refNoche, sub24, ref24) {
+    // Determinar los próximos días de la rotación cronológica real (incluyendo libres)
+    val proximosDiasRotacion = remember(todayMillis, tipoTurno, compania, dEntrada, dSalida, nEntrada, nSalida, entrada24, salida24, entrada10, salida10, subDia, subNoche, refDia, refNoche, sub24, ref24) {
         val list = mutableListOf<Pair<String, ShiftUiData>>()
         val cal = todayCal.clone() as Calendar
         val format = SimpleDateFormat("EEE, d MMM", Locale("es", "ES"))
-        var offset = 1
-        while (list.size < 3 && offset <= 25) {
+        for (offset in 1..4) {
             val checkMillis = todayMillis + (offset * 86400000L)
             val uiData = getShiftUiData(checkMillis, tipoTurno, compania, dEntrada, dSalida, nEntrada, nSalida, entrada24, salida24, entrada10, salida10, subDia, subNoche, refDia, refNoche, sub24, ref24)
-            if (uiData.isLibre == false) {
-                val dayName = if (offset == 1) "Mañana" else {
-                    val calCheck = cal.clone() as Calendar
-                    calCheck.add(Calendar.DAY_OF_YEAR, offset)
-                    format.format(calCheck.timeInMillis).replaceFirstChar { it.uppercase() }
-                }
-                list.add(Pair(dayName, uiData))
+            val dayName = if (offset == 1) "Mañana" else {
+                val calCheck = cal.clone() as Calendar
+                calCheck.add(Calendar.DAY_OF_YEAR, offset)
+                format.format(calCheck.timeInMillis).replaceFirstChar { it.uppercase() }
             }
-            offset++
+            list.add(Pair(dayName, uiData))
         }
         list
     }
@@ -233,15 +229,15 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
             // TARJETA 2: PRÓXIMO TURNO Y CUENTA REGRESIVA
             ProximoTurnoSection(
                 todayUiData = todayUiData,
-                proximosWorkShifts = proximosWorkShifts,
+                proximosWorkShifts = proximosDiasRotacion,
                 nowMillis = currentTimeMillis,
                 todayMillis = todayMillis
             )
             Spacer(modifier = Modifier.height(20.dp))
 
-            // SECCIÓN PRÓXIMOS TURNOS (3 TARJETAS SIN LIBRE)
+            // SECCIÓN PRÓXIMOS TURNOS (2 TARJETAS HORIZONTALES CON SECUENCIA REAL)
             ProximosTurnosProcesadosSection(
-                turnos = proximosWorkShifts,
+                turnos = proximosDiasRotacion.drop(1).take(2),
                 onVerTodosClick = { onNavigate(Screen.Calendario.route) }
             )
             Spacer(modifier = Modifier.height(24.dp)) 
@@ -695,14 +691,14 @@ private fun ProximoTurnoSection(
 }
 
 // -----------------------------------------------------------------------------------------
-// COMPONENTE SECCIÓN: PRÓXIMOS TURNOS (3 TARJETAS SIN REPETIR LIBRE)
+// COMPONENTE SECCIÓN: PRÓXIMOS TURNOS (2 TARJETAS HORIZONTALES CON SECUENCIA REAL)
 // -----------------------------------------------------------------------------------------
 @Composable
 fun ProximosTurnosProcesadosSection(
     turnos: List<Pair<String, ShiftUiData>>,
     onVerTodosClick: () -> Unit = {}
 ) {
-    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+    Column(modifier = Modifier.padding(horizontal = 30.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -719,50 +715,137 @@ fun ProximosTurnosProcesadosSection(
         }
         Spacer(modifier = Modifier.height(10.dp))
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            turnos.take(3).forEach { (nombreDia, uiData) ->
-                val isDark = uiData.title.contains("NOCHE") || uiData.title.contains("LABORAL 24H") || uiData.title.contains("PRIMER TURNO") || uiData.title == "DISPONIBLE"
-                val cardBg = if (isDark) {
-                    val colors = when {
-                        uiData.title.contains("NOCHE") -> listOf(NightShiftBg1, NightShiftBg2, NightShiftBg3)
-                        uiData.title.contains("LABORAL 24H") -> listOf(Trabajo24Bg1, Trabajo24Bg3)
-                        else -> listOf(uiData.bgColor, uiData.bgColor)
-                    }
-                    Brush.verticalGradient(colors)
-                } else {
-                    Brush.verticalGradient(listOf(uiData.bgColor, uiData.bgColor))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            turnos.take(2).forEach { (nombreDia, uiData) ->
+                val isNightShift = uiData.title.contains("NOCHE")
+                val isDayShift = uiData.title.contains("DÍA") || uiData.title == "DÍA LABORAL"
+                val isLibre = uiData.isLibre
+
+                val cardBg = when {
+                    isNightShift -> Color.Transparent
+                    isDayShift -> DayShiftBg
+                    isLibre -> FreeShiftBg
+                    else -> FreeShiftBg
                 }
 
-                val titleTextColor = if (isDark) Color.White else uiData.textColor
+                val textColor = when {
+                    isNightShift -> Color.White
+                    isDayShift -> DayShiftText
+                    isLibre -> FreeShiftText
+                    else -> FreeShiftText
+                }
+
+                val cardBorder = when {
+                    isNightShift -> androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF0879BD).copy(alpha = 0.6f))
+                    isDayShift -> androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFFFE082))
+                    else -> androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFA5D6A7))
+                }
+
+                val subturnoLegible = if (isLibre) "LIBRE" else if (uiData.subturnoPrefix.isNotBlank()) {
+                    "${uiData.subturnoPrefix}${uiData.title}"
+                } else uiData.title
+
+                val horarioODescripcion = if (isLibre) "Descanso por 24 horas" else "${uiData.entradaHora} - ${uiData.salidaHora}"
 
                 Card(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onVerTodosClick() },
                     shape = RoundedCornerShape(16.dp),
+                    border = cardBorder,
+                    colors = CardDefaults.cardColors(containerColor = if (isNightShift) Color.Transparent else cardBg),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(cardBg)
-                            .padding(vertical = 14.dp, horizontal = 6.dp)
+                            .fillMaxWidth()
+                            .then(
+                                if (isNightShift) {
+                                    Modifier.background(
+                                        Brush.horizontalGradient(
+                                            colors = listOf(NightShiftBg1, NightShiftBg2, NightShiftBg3)
+                                        )
+                                    )
+                                } else Modifier
+                            )
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(text = nombreDia, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = titleTextColor)
-                            val fechaCorta = uiData.entradaFecha.substringBefore(",").plus(", ").plus(uiData.entradaFecha.substringAfter(" ").substringBefore(" "))
-                            Text(text = fechaCorta, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = titleTextColor.copy(alpha = 0.95f))
-                            
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Box(modifier = Modifier.size(44.dp).clip(CircleShape).background(if (isDark) Color.White.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
-                                Text(text = uiData.icon, fontSize = 24.sp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // ZONA 1: FECHA CON ICONO DE CALENDARIO
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.width(95.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Event,
+                                    contentDescription = null,
+                                    tint = textColor.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                val fechaCorta = if (nombreDia == "Mañana") "Mañana" else uiData.entradaFecha
+                                Text(
+                                    text = fechaCorta,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = textColor,
+                                    maxLines = 1
+                                )
                             }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            
-                            val is12H = uiData.title == "DÍA" || uiData.title == "NOCHE"
-                            val displayTitle = if (is12H && uiData.subturnoPrefix.isNotEmpty()) "${uiData.subturnoPrefix}${uiData.title}" else if (uiData.subturnoPrefix.isNotEmpty()) "${uiData.subturnoPrefix}\n${uiData.title}" else uiData.title
-                            Text(text = displayTitle, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = titleTextColor, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 14.sp)
-                            
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(text = "${uiData.entradaHora} - ${uiData.salidaHora}", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = titleTextColor, textAlign = TextAlign.Center)
+
+                            // ZONA 2: SEPARADOR VERTICAL
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(30.dp)
+                                    .background(textColor.copy(alpha = 0.25f))
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            // ZONA 3: CONTENIDO (ICONO + TITULO Y HORARIO)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.35f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(text = uiData.icon, fontSize = 20.sp)
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = subturnoLegible,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp,
+                                    color = textColor,
+                                    maxLines = 1
+                                )
+                                Spacer(modifier = Modifier.height(1.dp))
+                                Text(
+                                    text = horarioODescripcion,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = textColor.copy(alpha = 0.85f),
+                                    maxLines = 1
+                                )
+                            }
+
+                            // FLECHA DISCRETA DE NAVEGACIÓN A LA DERECHA
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = textColor.copy(alpha = 0.6f),
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
