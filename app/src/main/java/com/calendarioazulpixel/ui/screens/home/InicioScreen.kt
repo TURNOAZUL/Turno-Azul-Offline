@@ -37,29 +37,16 @@ import com.calendarioazulpixel.domain.usecase.Compania
 import com.calendarioazulpixel.domain.usecase.ShiftCalculator
 import com.calendarioazulpixel.domain.usecase.TipoTurno
 import com.calendarioazulpixel.domain.usecase.TurnoType
+import com.calendarioazulpixel.domain.usecase.safeParseTipoTurno
+import com.calendarioazulpixel.domain.usecase.safeParseCompania
 import com.calendarioazulpixel.ui.components.ShiftUiData
 import com.calendarioazulpixel.ui.components.getShiftUiData
 import com.calendarioazulpixel.ui.components.parseTimeToMinutes
+import com.calendarioazulpixel.ui.components.formatTo24HourFormat
 import com.calendarioazulpixel.ui.components.ProfileAvatarImage
+import java.util.Date
 import com.calendarioazulpixel.ui.navigation.Screen
-import com.calendarioazulpixel.ui.theme.BackgroundLight
-import com.calendarioazulpixel.ui.theme.BlueLight
-import com.calendarioazulpixel.ui.theme.BluePrimary
-import com.calendarioazulpixel.ui.theme.BlueSecondary
-import com.calendarioazulpixel.ui.theme.DayShiftBg
-import com.calendarioazulpixel.ui.theme.DayShiftText
-import com.calendarioazulpixel.ui.theme.FreeShiftBg
-import com.calendarioazulpixel.ui.theme.FreeShiftText
-import com.calendarioazulpixel.ui.theme.Libre24Bg
-import com.calendarioazulpixel.ui.theme.Libre24Text
-import com.calendarioazulpixel.ui.theme.NightShiftBg1
-import com.calendarioazulpixel.ui.theme.NightShiftBg2
-import com.calendarioazulpixel.ui.theme.NightShiftBg3
-import com.calendarioazulpixel.ui.theme.SurfaceWhite
-import com.calendarioazulpixel.ui.theme.TextPrimary
-import com.calendarioazulpixel.ui.theme.TextSecondary
-import com.calendarioazulpixel.ui.theme.Trabajo24Bg1
-import com.calendarioazulpixel.ui.theme.Trabajo24Bg3
+import com.calendarioazulpixel.ui.theme.*
 import com.calendarioazulpixel.util.SosContactResult
 import com.calendarioazulpixel.util.SosLocationResult
 import com.calendarioazulpixel.util.SosManager
@@ -75,11 +62,24 @@ import java.util.Locale
 fun InicioScreen(onNavigate: (String) -> Unit = {}) {
     val context = LocalContext.current
     
-    // Ticker en vivo para cuenta regresiva en tiempo real
+    // Ticker en vivo para reloj y contadores en tiempo real (America/Bogota / Reloj Android)
     var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    
+    // Actualización automática al enfocar/reanudar la pantalla o desbloquear el teléfono
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                currentTimeMillis = System.currentTimeMillis()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     LaunchedEffect(Unit) {
         while (true) {
-            delay(10000L) // Actualiza cada 10 segundos
+            delay(10000L) // Recalcula cada 10 segundos
             currentTimeMillis = System.currentTimeMillis()
         }
     }
@@ -119,11 +119,11 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
     }
 
     val tipoTurnoActivoStr by preferencesRepository.tipoTurnoActivo.collectAsState(initial = "DOCE_VEINTICUATRO")
-    val tipoTurno = TipoTurno.valueOf(tipoTurnoActivoStr)
+    val tipoTurno = safeParseTipoTurno(tipoTurnoActivoStr)
 
     // Configuración 12Hx24H
     val compania12Str by preferencesRepository.companiaSeleccionada.collectAsState(initial = "AMARILLA")
-    val compania12 = Compania.valueOf(compania12Str)
+    val compania12 = safeParseCompania(compania12Str, Compania.AMARILLA)
     val dEntrada by preferencesRepository.diaEntrada.collectAsState(initial = "6:00 AM")
     val dSalida by preferencesRepository.diaSalida.collectAsState(initial = "6:00 PM")
     val nEntrada by preferencesRepository.nocheEntrada.collectAsState(initial = "6:00 PM")
@@ -136,7 +136,7 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
     
     // Configuración 24Hx48H
     val compania24Str by preferencesRepository.compania24Seleccionada.collectAsState(initial = "AZUL")
-    val compania24 = Compania.valueOf(compania24Str)
+    val compania24 = safeParseCompania(compania24Str, Compania.AZUL)
     val entrada24 by preferencesRepository.entrada24.collectAsState(initial = "6:00 AM")
     val salida24 by preferencesRepository.salida24.collectAsState(initial = "6:00 AM")
     
@@ -145,7 +145,7 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
     
     // Configuración 10Dx5D
     val compania10Str by preferencesRepository.compania10Seleccionada.collectAsState(initial = "ORION")
-    val compania10 = Compania.valueOf(compania10Str)
+    val compania10 = safeParseCompania(compania10Str, Compania.ORION)
     val entrada10 by preferencesRepository.entrada10.collectAsState(initial = "7:00 AM")
     val salida10 by preferencesRepository.salida10.collectAsState(initial = "7:00 PM")
     
@@ -175,7 +175,7 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
         sub24, ref24
     )
 
-    // Datos del turno de ayer (para identificar si viene saliendo de turno de noche)
+    // Datos del turno de ayer
     val ayerMillis = todayMillis - 86400000L
     val ayerUiData = getShiftUiData(
         ayerMillis, tipoTurno, compania,
@@ -212,36 +212,42 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 16.dp) 
         ) {
-            HeaderSection(avatarTipo = perfilAvatarTipo, avatarPath = perfilAvatarPath)
+            HeaderSection(
+                avatarTipo = perfilAvatarTipo,
+                avatarPath = perfilAvatarPath,
+                onProfileClick = { onNavigate(Screen.Perfil.route) }
+            )
             Spacer(modifier = Modifier.height(16.dp)) 
             CompaniaIndicador(compania = compania, tipoTurno = tipoTurno)
             Spacer(modifier = Modifier.height(12.dp)) 
 
-            // TARJETA 1: TU ESTADO ACTUAL (TRABAJANDO / LIBRE)
+            // TARJETA 1: TU ESTADO ACTUAL (MODELO DE CONTINUIDAD TEMPORAL DE 12H / 24H)
             EstadoActualSection(
                 todayUiData = todayUiData,
                 ayerUiData = ayerUiData,
                 nowMillis = currentTimeMillis,
                 todayMillis = todayMillis
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // TARJETA 2: PRÓXIMO TURNO Y CUENTA REGRESIVA
+            // TARJETA 2: AL FINALIZAR TU TURNO / DISPONIBILIDAD (TÍTULOS DINÁMICOS Y CONTADORES)
             ProximoTurnoSection(
                 todayUiData = todayUiData,
                 proximosWorkShifts = proximosDiasRotacion,
                 nowMillis = currentTimeMillis,
-                todayMillis = todayMillis
+                todayMillis = todayMillis,
+                ayerUiData = ayerUiData
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // TARJETA 3: SECUENCIA DE SUBTURNOS (CHIPS INTERACTIVOS CON CHECKMARK)
+            SecuenciaSubturnosSection(
+                subDia = subDia,
+                subNoche = subNoche,
+                todayUiData = todayUiData
             )
             Spacer(modifier = Modifier.height(20.dp))
 
-            // SECCIÓN PRÓXIMOS TURNOS (2 TARJETAS HORIZONTALES CON SECUENCIA REAL)
-            ProximosTurnosProcesadosSection(
-                turnos = proximosDiasRotacion.drop(1).take(2),
-                onVerTodosClick = { onNavigate(Screen.Calendario.route) }
-            )
-            Spacer(modifier = Modifier.height(24.dp)) 
-            
             // ACCESOS RÁPIDOS
             if (quickAccessFeatures.isNotEmpty()) {
                 AccesosRapidosSection(
@@ -268,7 +274,7 @@ private fun EstadoActualSection(
     val dateFormater = remember { SimpleDateFormat("EEE., d MMM.", Locale("es", "ES")) }
     val todayDateStr = remember(todayMillis) { dateFormater.format(todayMillis).uppercase() }
 
-    // Evaluación de si el usuario está activamente en horario laboral
+    // Evaluación de si el usuario está activamente en horario laboral de subturno
     val isWorkingNow = remember(nowMillis, todayUiData) {
         if (todayUiData.isLibre) false
         else {
@@ -280,7 +286,6 @@ private fun EstadoActualSection(
             if (startMin < endMin) {
                 nowMin in startMin until endMin
             } else {
-                // Cruza medianoche (ej. turno de noche 18:00 a 06:00)
                 nowMin >= startMin || nowMin < endMin
             }
         }
@@ -290,151 +295,259 @@ private fun EstadoActualSection(
         "${todayUiData.subturnoPrefix}${todayUiData.title}"
     } else todayUiData.title
 
-    Column(modifier = Modifier.padding(horizontal = 30.dp)) {
+    // Evaluación del fin del descanso de 24h tras el último servicio cumplido
+    val calAyerExit = Calendar.getInstance().apply { timeInMillis = todayMillis - 86400000L }
+    val exitMinAyer = parseTimeToMinutes(ayerUiData.salidaHora)
+    calAyerExit.set(Calendar.HOUR_OF_DAY, exitMinAyer / 60)
+    calAyerExit.set(Calendar.MINUTE, exitMinAyer % 60)
+    calAyerExit.set(Calendar.SECOND, 0)
+
+    val exitMillisAyer = if (ayerUiData.isLibre) 0L else calAyerExit.timeInMillis
+    val restEndMillisAyer = if (exitMillisAyer > 0L) exitMillisAyer + (24 * 3600 * 1000L) else 0L
+
+    val isRest24Active = if (restEndMillisAyer > 0L) nowMillis < restEndMillisAyer else todayUiData.isLibre
+
+    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+        // Pestaña de Encabezado Superior
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                .background(FreeShiftBg)
+                .border(1.dp, Color(0xFFA5D6A7), RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
+            Icon(
+                imageVector = Icons.Default.CalendarToday,
+                contentDescription = null,
+                tint = FreeShiftText,
+                modifier = Modifier.size(15.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = "TU ESTADO ACTUAL",
                 fontWeight = FontWeight.ExtraBold,
-                color = BluePrimary,
-                fontSize = 15.sp
-            )
-            Text(
-                text = todayDateStr,
-                fontWeight = FontWeight.Bold,
-                color = BluePrimary,
+                color = FreeShiftText,
                 fontSize = 13.sp
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        if (isWorkingNow) {
-            // TARJETA TRABAJANDO (Tonalidad Azul Institucional con borde fino)
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.2.dp, BlueSecondary.copy(alpha = 0.5f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        // Cuerpo de Tarjeta Principal
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp),
+            colors = CardDefaults.cardColors(containerColor = FreeShiftBg),
+            border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFA5D6A7)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(BluePrimary, BlueSecondary)
-                            )
-                        )
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                ) {
+                if (isWorkingNow) {
+                    // MODO TRABAJANDO
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(52.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.25f)),
+                                .background(Color.White.copy(alpha = 0.8f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(todayUiData.icon, fontSize = 26.sp)
+                            Text(todayUiData.icon, fontSize = 28.sp)
                         }
-
                         Spacer(modifier = Modifier.width(14.dp))
-
                         Column(modifier = Modifier.weight(1f)) {
-                            Surface(
-                                color = Color.White.copy(alpha = 0.2f),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = "TRABAJANDO",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 10.sp,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                text = subturnoLegible,
+                                text = "TRABAJANDO",
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 20.sp,
-                                color = Color.White,
-                                lineHeight = 22.sp
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "${todayUiData.entradaHora} - ${todayUiData.salidaHora}",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White.copy(alpha = 0.95f)
-                            )
-                            Text(
-                                text = "En tu turno asignado",
-                                fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.8f)
-                            )
-                        }
-                    }
-                }
-            }
-        } else {
-            // TARJETA LIBRE (Verde pastel exacto del calendario con borde verde fino)
-            val ultimoTurnoCompletado = remember(ayerUiData, todayUiData) {
-                if (!ayerUiData.isLibre) {
-                    val pref = if (ayerUiData.subturnoPrefix.isNotBlank()) ayerUiData.subturnoPrefix else ""
-                    "${pref}${ayerUiData.title}"
-                } else if (!todayUiData.isLibre) {
-                    val pref = if (todayUiData.subturnoPrefix.isNotBlank()) todayUiData.subturnoPrefix else ""
-                    "${pref}${todayUiData.title}"
-                } else {
-                    "3.º TURNO DÍA"
-                }
-            }
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = FreeShiftBg),
-                border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFA5D6A7)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.7f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("🧍", fontSize = 26.sp)
-                        }
-
-                        Spacer(modifier = Modifier.width(14.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            // IGUALDAD TIPOGRÁFICA EXACTA CON PRÓXIMO TURNO: 20.sp, ExtraBold
-                            Text(
-                                text = "LIBRE",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 20.sp,
+                                fontSize = 22.sp,
                                 color = FreeShiftText
                             )
                             Spacer(modifier = Modifier.height(2.dp))
-                            // TEXTO SECUNDARIO SIN NEGRILLA
+                            Text(
+                                text = "$subturnoLegible (${formatTo24HourFormat(todayUiData.entradaHora)} – ${formatTo24HourFormat(todayUiData.salidaHora)})",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = FreeShiftText.copy(alpha = 0.9f)
+                            )
+                        }
+                    }
+                } else if (!isRest24Active && !todayUiData.isLibre) {
+                    // MODO DISPONIBLE (En el bloque laboral de 12h)
+                    val dispText = when {
+                        todayUiData.subturnoPrefix.contains("2") -> "Turno Día (06:00 – 18:00)"
+                        todayUiData.subturnoPrefix.contains("3") -> "3.er Turno Día inicia a las 12:00"
+                        todayUiData.subturnoPrefix.contains("1") -> "1.er Turno Noche inicia a las 00:00"
+                        else -> "En disponibilidad de servicio"
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.8f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = Color(0xFF2E7D32),
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "DISPONIBLE",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 24.sp,
+                                color = Color(0xFF1B5E20)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = dispText,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider(color = Color(0xFFA5D6A7).copy(alpha = 0.5f), thickness = 1.dp)
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // FILA DE 2 COLUMNAS (METRICAS)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // COLUMNA IZQUIERDA: TIEMPO RESTANTE
+                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.HourglassTop,
+                                contentDescription = null,
+                                tint = Color(0xFF00897B),
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "Tiempo restante de disponibilidad",
+                                    fontSize = 10.5.sp,
+                                    color = TextSecondary,
+                                    lineHeight = 12.sp
+                                )
+                                val endBlock = if (todayUiData.workBlockEndMillis > 0L) todayUiData.workBlockEndMillis else todayMillis + (18 * 3600 * 1000L)
+                                val diffDisp = (endBlock - nowMillis).coerceAtLeast(0L)
+                                val hDisp = (diffDisp / (1000 * 60 * 60)) % 24
+                                val mDisp = (diffDisp / (1000 * 60)) % 60
+                                Text(
+                                    text = String.format(Locale.US, "%02d h %02d min", hDisp, mDisp),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF2E7D32)
+                                )
+                            }
+                        }
+
+                        // SEPARADOR VERTICAL
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(36.dp)
+                                .background(Color(0xFFA5D6A7).copy(alpha = 0.6f))
+                        )
+
+                        Spacer(modifier = Modifier.width(10.dp))
+
+                        // COLUMNA DERECHA: SUBTURNO REALIZADO
+                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.EventAvailable,
+                                contentDescription = null,
+                                tint = Color(0xFF00897B),
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "Subturno realizado",
+                                    fontSize = 10.5.sp,
+                                    color = TextSecondary,
+                                    lineHeight = 12.sp
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = if (todayUiData.subturnoPrefix.isNotBlank()) todayUiData.subturnoPrefix.trim() else "2.º Turno",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = BluePrimary
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Icon(
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        tint = Color(0xFF4CAF50),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "(${formatTo24HourFormat(todayUiData.entradaHora)} – ${formatTo24HourFormat(todayUiData.salidaHora)})",
+                                    fontSize = 10.5.sp,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    // MODO LIBRE (24H DE DESCANSO CONTINUO)
+                    val diffRest = if (restEndMillisAyer > 0L) (restEndMillisAyer - nowMillis).coerceAtLeast(0L) else 0L
+                    val hRest = (diffRest / (1000 * 60 * 60)) % 24
+                    val mRest = (diffRest / (1000 * 60)) % 60
+
+                    val ultimoTurnoCompletado = if (!ayerUiData.isLibre) {
+                        val pref = if (ayerUiData.subturnoPrefix.isNotBlank()) ayerUiData.subturnoPrefix else ""
+                        "${pref}${ayerUiData.title}"
+                    } else "3.º TURNO DÍA"
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.8f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("🧍", fontSize = 28.sp)
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "LIBRE",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 24.sp,
+                                color = FreeShiftText
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "Descanso por 24 horas",
                                 fontWeight = FontWeight.Normal,
                                 fontSize = 13.sp,
                                 color = FreeShiftText.copy(alpha = 0.85f)
                             )
+                            if (diffRest > 0L) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Tiempo restante: ${String.format(Locale.US, "%02d h %02d min", hRest, mRest)}",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = FreeShiftText
+                                )
+                            }
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "Turno finalizado: $ultimoTurnoCompletado",
@@ -451,14 +564,15 @@ private fun EstadoActualSection(
 }
 
 // -----------------------------------------------------------------------------------------
-// COMPONENTE TARJETA 2: PRÓXIMO TURNO CON FRANJA AMARILLA DE CUENTA REGRESIVA
+// COMPONENTE TARJETA 2: PRÓXIMO PERIODO (CON PESTAÑA AZUL Y DOS COLUMNAS)
 // -----------------------------------------------------------------------------------------
 @Composable
 private fun ProximoTurnoSection(
     todayUiData: ShiftUiData,
     proximosWorkShifts: List<Pair<String, ShiftUiData>>,
     nowMillis: Long,
-    todayMillis: Long
+    todayMillis: Long,
+    ayerUiData: ShiftUiData
 ) {
     val isWorkingNow = remember(nowMillis, todayUiData) {
         if (todayUiData.isLibre) false
@@ -476,377 +590,152 @@ private fun ProximoTurnoSection(
         }
     }
 
-    // Cálculo del tiempo para la cuenta regresiva en milisegundos
-    val targetTimeMillis = remember(nowMillis, isWorkingNow, todayUiData, proximosWorkShifts) {
-        if (isWorkingNow) {
-            val calSalida = Calendar.getInstance().apply { timeInMillis = nowMillis }
-            val exitMin = parseTimeToMinutes(todayUiData.salidaHora)
-            calSalida.set(Calendar.HOUR_OF_DAY, exitMin / 60)
-            calSalida.set(Calendar.MINUTE, exitMin % 60)
-            calSalida.set(Calendar.SECOND, 0)
-            if (calSalida.timeInMillis <= nowMillis) {
-                calSalida.add(Calendar.DAY_OF_YEAR, 1)
-            }
-            calSalida.timeInMillis
+    val calAyerExit = Calendar.getInstance().apply { timeInMillis = todayMillis - 86400000L }
+    val exitMinAyer = parseTimeToMinutes(ayerUiData.salidaHora)
+    calAyerExit.set(Calendar.HOUR_OF_DAY, exitMinAyer / 60)
+    calAyerExit.set(Calendar.MINUTE, exitMinAyer % 60)
+    calAyerExit.set(Calendar.SECOND, 0)
+    val exitMillisAyer = if (ayerUiData.isLibre) 0L else calAyerExit.timeInMillis
+    val restEndMillisAyer = if (exitMillisAyer > 0L) exitMillisAyer + (24 * 3600 * 1000L) else 0L
+    val isRest24Active = if (restEndMillisAyer > 0L) nowMillis < restEndMillisAyer else todayUiData.isLibre
+
+    val cardTitle = when {
+        isWorkingNow -> "AL FINALIZAR TU TURNO"
+        !todayUiData.isLibre && !isWorkingNow -> "AL FINALIZAR LA DISPONIBILIDAD"
+        isRest24Active -> "AL FINALIZAR TU DESCANSO"
+        else -> "AL FINALIZAR LA DISPONIBILIDAD"
+    }
+
+    val nextShift = remember(isWorkingNow, todayUiData, proximosWorkShifts) {
+        if (!todayUiData.isLibre && !isWorkingNow) {
+            todayUiData
         } else {
-            val nextShift = proximosWorkShifts.firstOrNull()?.second
-            if (nextShift != null) {
-                val startMin = parseTimeToMinutes(nextShift.entradaHora)
-                val calEntrada = Calendar.getInstance().apply { timeInMillis = todayMillis }
-                calEntrada.set(Calendar.HOUR_OF_DAY, startMin / 60)
-                calEntrada.set(Calendar.MINUTE, startMin % 60)
-                calEntrada.set(Calendar.SECOND, 0)
-                if (calEntrada.timeInMillis <= nowMillis) {
-                    calEntrada.add(Calendar.DAY_OF_YEAR, 1)
-                }
-                calEntrada.timeInMillis
-            } else {
-                nowMillis + 3600000L
-            }
+            proximosWorkShifts.firstOrNull()?.second
         }
     }
 
-    val countdownText = remember(nowMillis, targetTimeMillis) {
-        val diff = (targetTimeMillis - nowMillis).coerceAtLeast(0L)
-        val minutes = (diff / (1000 * 60)) % 60
-        val hours = (diff / (1000 * 60 * 60)) % 24
-        val days = diff / (1000 * 60 * 60 * 24)
+    val subturnoLegible = if (nextShift != null && nextShift.subturnoPrefix.isNotBlank()) {
+        "${nextShift.subturnoPrefix}${nextShift.title}"
+    } else nextShift?.title ?: "4.º Turno"
 
-        if (days > 0) {
-            "${days}d ${hours}h ${minutes}m"
-        } else {
-            "${hours}h ${minutes}m"
-        }
-    }
-
-    Column(modifier = Modifier.padding(horizontal = 30.dp)) {
-        Text(
-            text = "PRÓXIMO TURNO",
-            fontWeight = FontWeight.ExtraBold,
-            color = BluePrimary,
-            fontSize = 15.sp
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        val nextShift = proximosWorkShifts.firstOrNull()?.second
-        val isNextDayShift = nextShift?.title?.contains("DÍA") == true || nextShift?.title == "DÍA LABORAL"
-        val isNextNightShift = nextShift?.title?.contains("NOCHE") == true
-
-        val cardBg = when {
-            isWorkingNow -> FreeShiftBg
-            isNextDayShift -> DayShiftBg
-            isNextNightShift -> Color.Transparent // Usaremos gradient abajo
-            else -> FreeShiftBg
-        }
-
-        val textColor = when {
-            isWorkingNow -> FreeShiftText
-            isNextDayShift -> DayShiftText
-            isNextNightShift -> Color.White
-            else -> FreeShiftText
-        }
-
-        val cardBorder = when {
-            isWorkingNow -> androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFA5D6A7))
-            isNextDayShift -> androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFFFE082))
-            isNextNightShift -> androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF0879BD).copy(alpha = 0.6f))
-            else -> androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFA5D6A7))
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            border = cardBorder,
-            colors = CardDefaults.cardColors(containerColor = if (isNextNightShift && !isWorkingNow) Color.Transparent else cardBg),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (isNextNightShift && !isWorkingNow) {
-                            Modifier.background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(NightShiftBg1, NightShiftBg2, NightShiftBg3)
-                                )
-                            )
-                        } else Modifier
-                    )
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    if (isWorkingNow) {
-                        // SI ESTÁ TRABAJANDO: EL PRÓXIMO ESTADO ES LIBRE
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.7f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("🧍", fontSize = 24.sp)
-                            }
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "LIBRE (DESCANSO)",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 20.sp,
-                                    color = FreeShiftText
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "Comienza descanso por 24 horas al finalizar turno",
-                                    fontSize = 12.sp,
-                                    color = FreeShiftText.copy(alpha = 0.85f)
-                                )
-                            }
-                        }
-                    } else {
-                        // SI ESTÁ LIBRE: EL PRÓXIMO ESTADO ES EL SIGUIENTE TURNO LABORAL
-                        val subturnoLegible = if (nextShift != null && nextShift.subturnoPrefix.isNotBlank()) {
-                            "${nextShift.subturnoPrefix}${nextShift.title}"
-                        } else nextShift?.title ?: "Siguiente turno"
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.7f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(nextShift?.icon ?: "💼", fontSize = 24.sp)
-                            }
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = subturnoLegible,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 20.sp,
-                                    color = textColor
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "${nextShift?.entradaFecha ?: "Mañana"} • ${nextShift?.entradaHora ?: ""} - ${nextShift?.salidaHora ?: ""}",
-                                    fontSize = 12.sp,
-                                    color = textColor.copy(alpha = 0.9f),
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-
-                    // FRANJA AMARILLA DE CUENTA REGRESIVA
-                    Surface(
-                        color = Color(0xFFFFF8E1),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Schedule,
-                                contentDescription = null,
-                                tint = Color(0xFF5D4037),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (isWorkingNow) "Empieza descanso en: " else "Comienza turno en: ",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF5D4037)
-                            )
-                            Text(
-                                text = countdownText,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF3E2723)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// -----------------------------------------------------------------------------------------
-// COMPONENTE SECCIÓN: PRÓXIMOS TURNOS (2 TARJETAS HORIZONTALES CON SECUENCIA REAL)
-// -----------------------------------------------------------------------------------------
-@Composable
-fun ProximosTurnosProcesadosSection(
-    turnos: List<Pair<String, ShiftUiData>>,
-    onVerTodosClick: () -> Unit = {}
-) {
-    Column(modifier = Modifier.padding(horizontal = 30.dp)) {
+    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+        // Pestaña de Encabezado Azul Suave
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                .background(Color(0xFFE3F2FD))
+                .border(1.dp, Color(0xFF90CAF9), RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
-            Text(text = "PRÓXIMOS TURNOS", fontWeight = FontWeight.ExtraBold, color = BluePrimary, fontSize = 15.sp)
+            Icon(
+                imageVector = Icons.Default.CalendarMonth,
+                contentDescription = null,
+                tint = Color(0xFF1565C0),
+                modifier = Modifier.size(15.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = "Ver todos >",
-                color = BlueSecondary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { onVerTodosClick() }
+                text = cardTitle,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF1565C0),
+                fontSize = 13.sp
             )
         }
-        Spacer(modifier = Modifier.height(10.dp))
 
-        Column(
+        // Cuerpo de Tarjeta Azul Pastel
+        Card(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            shape = RoundedCornerShape(topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFEBF3FA)),
+            border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF90CAF9)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            turnos.take(2).forEach { (nombreDia, uiData) ->
-                val isNightShift = uiData.title.contains("NOCHE")
-                val isDayShift = uiData.title.contains("DÍA") || uiData.title == "DÍA LABORAL"
-                val isLibre = uiData.isLibre
-
-                val cardBg = when {
-                    isNightShift -> Color.Transparent
-                    isDayShift -> DayShiftBg
-                    isLibre -> FreeShiftBg
-                    else -> FreeShiftBg
-                }
-
-                val textColor = when {
-                    isNightShift -> Color.White
-                    isDayShift -> DayShiftText
-                    isLibre -> FreeShiftText
-                    else -> FreeShiftText
-                }
-
-                val cardBorder = when {
-                    isNightShift -> androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF0879BD).copy(alpha = 0.6f))
-                    isDayShift -> androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFFFE082))
-                    else -> androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFA5D6A7))
-                }
-
-                val subturnoLegible = if (isLibre) "LIBRE" else if (uiData.subturnoPrefix.isNotBlank()) {
-                    "${uiData.subturnoPrefix}${uiData.title}"
-                } else uiData.title
-
-                val horarioODescripcion = if (isLibre) "Descanso por 24 horas" else "${uiData.entradaHora} - ${uiData.salidaHora}"
-
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onVerTodosClick() },
-                    shape = RoundedCornerShape(16.dp),
-                    border = cardBorder,
-                    colors = CardDefaults.cardColors(containerColor = if (isNightShift) Color.Transparent else cardBg),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // COLUMNA IZQUIERDA: ICONO + SUBTURNO Y BADGE
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (isNightShift) {
-                                    Modifier.background(
-                                        Brush.horizontalGradient(
-                                            colors = listOf(NightShiftBg1, NightShiftBg2, NightShiftBg3)
-                                        )
-                                    )
-                                } else Modifier
-                            )
-                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.8f)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                        Text(nextShift?.icon ?: "🌙", fontSize = 24.sp)
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = subturnoLegible,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            color = BluePrimary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Surface(
+                            color = Color(0xFFBBDEFB),
+                            shape = RoundedCornerShape(8.dp)
                         ) {
-                            // ZONA 1: FECHA CON ICONO DE CALENDARIO
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.width(95.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Event,
-                                    contentDescription = null,
-                                    tint = textColor.copy(alpha = 0.85f),
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                val fechaCorta = if (nombreDia == "Mañana") "Mañana" else uiData.entradaFecha
-                                Text(
-                                    text = fechaCorta,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textColor,
-                                    maxLines = 1
-                                )
-                            }
-
-                            // ZONA 2: SEPARADOR VERTICAL
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(30.dp)
-                                    .background(textColor.copy(alpha = 0.25f))
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            // ZONA 3: CONTENIDO (ICONO + TITULO Y HORARIO)
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.35f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(text = uiData.icon, fontSize = 20.sp)
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = subturnoLegible,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.sp,
-                                    color = textColor,
-                                    maxLines = 1
-                                )
-                                Spacer(modifier = Modifier.height(1.dp))
-                                Text(
-                                    text = horarioODescripcion,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = textColor.copy(alpha = 0.85f),
-                                    maxLines = 1
-                                )
-                            }
-
-                            // FLECHA DISCRETA DE NAVEGACIÓN A LA DERECHA
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = textColor.copy(alpha = 0.6f),
-                                modifier = Modifier.size(20.dp)
+                            Text(
+                                text = if (nextShift?.title?.contains("NOCHE") == true) "Turno Noche" else "Turno Día",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF0D47A1),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
+                    }
+                }
+
+                // SEPARADOR VERTICAL
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(40.dp)
+                        .background(Color(0xFF90CAF9).copy(alpha = 0.6f))
+                )
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // COLUMNA DERECHA: FECHA Y HORARIOS
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarToday,
+                            contentDescription = null,
+                            tint = Color(0xFF1565C0),
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "${nextShift?.entradaFecha ?: "Lun., 21 dic."}",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = BluePrimary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = null,
+                            tint = Color(0xFF1565C0),
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        val entMil = formatTo24HourFormat(nextShift?.entradaHora ?: "18:00")
+                        val salMil = formatTo24HourFormat(nextShift?.salidaHora ?: "06:00")
+                        Text(
+                            text = "$entMil – $salMil",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = BluePrimary
+                        )
                     }
                 }
             }
@@ -854,9 +743,139 @@ fun ProximosTurnosProcesadosSection(
     }
 }
 
+// -----------------------------------------------------------------------------------------
+// COMPONENTE TARJETA 3: SECUENCIA DE SUBTURNOS (CHIPS INTERACTIVOS Y FLECHAS)
+// -----------------------------------------------------------------------------------------
 @Composable
-fun HeaderSection(avatarTipo: String, avatarPath: String) {
+private fun SecuenciaSubturnosSection(
+    subDia: String,
+    subNoche: String,
+    todayUiData: ShiftUiData
+) {
+    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+        // Pestaña de Encabezado Violeta Suave
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                .background(Color(0xF3E5F5))
+                .border(1.dp, Color(0xFFCE93D8), RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Autorenew,
+                contentDescription = null,
+                tint = Color(0xFF6A1B9A),
+                modifier = Modifier.size(15.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "SECUENCIA DE SUBTURNOS",
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF6A1B9A),
+                fontSize = 13.sp
+            )
+        }
+
+        // Cuerpo de Tarjeta Violeta / Blanco
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFBF7FC)),
+            border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFCE93D8)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val activeSubPrefix = todayUiData.subturnoPrefix.trim()
+
+                // Chip 1: 1.º Noche
+                SubturnoChip(
+                    label = "1.º Noche",
+                    isActive = activeSubPrefix.contains("1"),
+                    bgColor = Color(0xFFE3F2FD),
+                    activeColor = Color(0xFFC8E6C9)
+                )
+
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))
+
+                // Chip 2: 2.º Día
+                SubturnoChip(
+                    label = "2.º Día",
+                    isActive = activeSubPrefix.contains("2"),
+                    bgColor = Color(0xFFC8E6C9),
+                    activeColor = Color(0xFFC8E6C9)
+                )
+
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))
+
+                // Chip 3: 4.º Noche
+                SubturnoChip(
+                    label = "4.º Noche",
+                    isActive = activeSubPrefix.contains("4"),
+                    bgColor = Color(0xFFE3F2FD),
+                    activeColor = Color(0xFFC8E6C9)
+                )
+
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))
+
+                // Chip 4: 3.º Día
+                SubturnoChip(
+                    label = "3.º Día",
+                    isActive = activeSubPrefix.contains("3"),
+                    bgColor = Color(0xFFFFF9C4),
+                    activeColor = Color(0xFFC8E6C9)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubturnoChip(
+    label: String,
+    isActive: Boolean,
+    bgColor: Color,
+    activeColor: Color
+) {
+    Surface(
+        color = if (isActive) activeColor else bgColor,
+        shape = RoundedCornerShape(12.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (isActive) Color(0xFF2E7D32) else Color.Transparent)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isActive) Color(0xFF1B5E20) else TextPrimary
+            )
+            if (isActive) {
+                Spacer(modifier = Modifier.width(3.dp))
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    tint = Color(0xFF2E7D32),
+                    modifier = Modifier.size(13.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun HeaderSection(avatarTipo: String, avatarPath: String, onProfileClick: () -> Unit = {}) {
     val context = LocalContext.current
+    val repository = remember { PreferencesRepository(context) }
+    val perfilEstablecimiento by repository.perfilEstablecimiento.collectAsState(initial = "Patio de Seguridad")
     val connectivityObserver = remember { com.calendarioazulpixel.util.NetworkConnectivityObserver(context) }
     val status by connectivityObserver.observe().collectAsState(initial = com.calendarioazulpixel.util.ConnectivityStatus.Available)
     
@@ -872,7 +891,10 @@ fun HeaderSection(avatarTipo: String, avatarPath: String) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clickable { onProfileClick() }
+            ) {
                 ProfileAvatarImage(
                     avatarTipo = avatarTipo,
                     avatarPath = avatarPath,
@@ -892,7 +914,12 @@ fun HeaderSection(avatarTipo: String, avatarPath: String) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(imageVector = Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = "Patio de Seguridad", color = Color.White.copy(alpha = 0.95f), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            text = if (perfilEstablecimiento.isNotBlank()) perfilEstablecimiento else "Patio de Seguridad",
+                            color = Color.White.copy(alpha = 0.95f),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
                     }
                 }
             }
@@ -935,7 +962,7 @@ fun CompaniaIndicador(compania: Compania, tipoTurno: TipoTurno) {
     val nombre = "C. ${compania.name.lowercase().replaceFirstChar { it.uppercase() }}"
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -983,7 +1010,7 @@ fun AccesosRapidosSection(
         add(AppFeature("more_action", "Más", Icons.Default.Add, "more_action"))
     }
 
-    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
         itemsMostrar.chunked(2).forEach { fila ->
             Row(
                 modifier = Modifier
@@ -1352,7 +1379,6 @@ fun ContactoEmergenciaSosControl(
                             Text(
                                 text = "Desliza a la derecha >>",
                                 color = Color.White.copy(alpha = 0.85f),
-                                fontSize = (9.5f * scale).sp,
                                 fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                                 fontWeight = FontWeight.Normal
                             )
@@ -1390,4 +1416,3 @@ fun ContactoEmergenciaSosControl(
         }
     }
 }
-

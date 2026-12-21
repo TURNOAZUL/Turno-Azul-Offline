@@ -6,6 +6,35 @@ enum class TipoTurno { DOCE_VEINTICUATRO, VEINTICUATRO_CUARENTA_OCHO, DIEZ_CINCO
 enum class TurnoType { DIA, NOCHE, TRABAJO, LIBRE, DESCANSO }
 enum class Compania { AMARILLA, ROJA, AZUL, ORION, BRAVO }
 
+fun safeParseTipoTurno(str: String?): TipoTurno {
+    if (str.isNullOrBlank()) return TipoTurno.DOCE_VEINTICUATRO
+    return try {
+        TipoTurno.valueOf(str.uppercase())
+    } catch (e: Exception) {
+        when {
+            str.contains("24") && str.contains("48") -> TipoTurno.VEINTICUATRO_CUARENTA_OCHO
+            str.contains("10") || str.contains("5") -> TipoTurno.DIEZ_CINCO
+            else -> TipoTurno.DOCE_VEINTICUATRO
+        }
+    }
+}
+
+fun safeParseCompania(str: String?, default: Compania = Compania.AMARILLA): Compania {
+    if (str.isNullOrBlank()) return default
+    return try {
+        Compania.valueOf(str.uppercase())
+    } catch (e: Exception) {
+        when {
+            str.contains("AMARILLA", ignoreCase = true) -> Compania.AMARILLA
+            str.contains("ROJA", ignoreCase = true) -> Compania.ROJA
+            str.contains("AZUL", ignoreCase = true) -> Compania.AZUL
+            str.contains("ORION", ignoreCase = true) -> Compania.ORION
+            str.contains("BRAVO", ignoreCase = true) -> Compania.BRAVO
+            else -> default
+        }
+    }
+}
+
 object ShiftCalculator {
 
     /**
@@ -198,11 +227,6 @@ object ShiftCalculator {
     ): String {
         if (tipo != TurnoType.DIA && tipo != TurnoType.NOCHE) return ""
         
-        val useDiaRef = refDia >= refNoche
-        val recentRef = if (useDiaRef) refDia else refNoche
-        val recentSub = if (useDiaRef) subDia else subNoche
-        val recentIsDia = useDiaRef
-        
         val calAnchor = Calendar.getInstance().apply {
             set(2026, Calendar.OCTOBER, 12, 0, 0, 0)
             set(Calendar.MILLISECOND, 0)
@@ -227,22 +251,45 @@ object ShiftCalculator {
         }
 
         val targetCycle = getCycleIndex(targetTimeInMillis)
-        
-        if (recentRef == 0L) {
-            return if (tipo == TurnoType.DIA) "2" else "4"
-        }
-        
-        val recentCycle = getCycleIndex(recentRef)
-        val isPairAAtRecent = if (recentIsDia) recentSub == "2" else recentSub == "4"
-        
-        val deltaCycles = targetCycle - recentCycle
-        val isSamePair = (deltaCycles % 2L == 0L)
-        val isTargetPairA = if (isSamePair) isPairAAtRecent else !isPairAAtRecent
-        
-        return if (tipo == TurnoType.DIA) {
-            if (isTargetPairA) "2" else "3"
-        } else {
-            if (isTargetPairA) "4" else "1"
+
+        return if (tipo == TurnoType.NOCHE) {
+            val effectiveSubNoche = if (refNoche > 0L) {
+                subNoche
+            } else if (refDia > 0L) {
+                if (subDia == "3") "1" else "4"
+            } else {
+                if (subNoche.isNotBlank()) subNoche else "4"
+            }
+            
+            val effectiveRef = if (refNoche > 0L) refNoche else refDia
+            
+            if (effectiveRef == 0L) {
+                effectiveSubNoche
+            } else {
+                val recentCycle = getCycleIndex(effectiveRef)
+                val deltaCycles = targetCycle - recentCycle
+                val isSamePair = (deltaCycles % 2L == 0L)
+                if (isSamePair) effectiveSubNoche else (if (effectiveSubNoche == "1") "4" else "1")
+            }
+        } else { // TurnoType.DIA
+            val effectiveSubDia = if (refDia > 0L) {
+                subDia
+            } else if (refNoche > 0L) {
+                if (subNoche == "1") "3" else "2"
+            } else {
+                if (subDia.isNotBlank()) subDia else "2"
+            }
+            
+            val effectiveRef = if (refDia > 0L) refDia else refNoche
+            
+            if (effectiveRef == 0L) {
+                effectiveSubDia
+            } else {
+                val recentCycle = getCycleIndex(effectiveRef)
+                val deltaCycles = targetCycle - recentCycle
+                val isSamePair = (deltaCycles % 2L == 0L)
+                if (isSamePair) effectiveSubDia else (if (effectiveSubDia == "3") "2" else "3")
+            }
         }
     }
 }

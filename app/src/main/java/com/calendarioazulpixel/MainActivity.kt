@@ -29,17 +29,29 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         
         // Inicializar Firebase explícitamente al abrir la aplicación
-        FirebaseApp.initializeApp(this)
+        try {
+            FirebaseApp.initializeApp(this)
+        } catch (e: Exception) {
+            android.util.Log.e("MainActivity", "Error inicializando FirebaseApp", e)
+        }
         
         // Extraer la ruta profunda si la app fue abierta desde una notificación
         val initialRoute = extractRouteFromIntent(intent)
         
         // Solicitar permisos de notificación (Android 13+) y actualizar token FCM
-        NotificationHelper.askForNotificationPermission(this)
+        try {
+            NotificationHelper.askForNotificationPermission(this)
+        } catch (e: Exception) {
+            android.util.Log.e("MainActivity", "Error notificando permisos", e)
+        }
         
         // Sincronizar la próxima alarma automáticamente
         lifecycleScope.launch {
-            AlarmSyncManager.syncCurrentState(this@MainActivity)
+            try {
+                AlarmSyncManager.syncCurrentState(this@MainActivity)
+            } catch (e: Exception) {
+                android.util.Log.e("MainActivity", "Error sincronizando alarmas", e)
+            }
         }
         
         enableEdgeToEdge()

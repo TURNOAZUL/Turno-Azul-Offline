@@ -198,7 +198,9 @@ fun AppNavigation(initialRoute: String? = null) {
                 InicioScreen(onNavigate = { ruta -> navController.navigate(ruta) }) 
             }
             composable(Screen.Calendario.route) { CalendarioScreen() }
-            composable(Screen.Turnos.route) { MisTurnosScreen() }
+            composable(Screen.Turnos.route) { 
+                MisTurnosScreen(onNavigateToCalendar = { navController.navigate(Screen.Calendario.route) }) 
+            }
             composable(Screen.Perfil.route) { 
                 PerfilScreen(
                     onNavigateToMiCuenta = { navController.navigate(Screen.MiCuenta.route) },

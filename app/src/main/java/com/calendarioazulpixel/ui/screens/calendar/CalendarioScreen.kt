@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.sp
 import com.calendarioazulpixel.data.local.PreferencesRepository
 import com.calendarioazulpixel.domain.usecase.Compania
 import com.calendarioazulpixel.domain.usecase.TipoTurno
+import com.calendarioazulpixel.domain.usecase.safeParseTipoTurno
+import com.calendarioazulpixel.domain.usecase.safeParseCompania
 import com.calendarioazulpixel.ui.components.ShiftUiData
 import com.calendarioazulpixel.ui.components.getShiftUiData
 import com.calendarioazulpixel.ui.theme.*
@@ -89,11 +91,11 @@ fun CalendarioScreen() {
     val repository = remember { PreferencesRepository(context) }
     
     val tipoTurnoActivoStr by repository.tipoTurnoActivo.collectAsState(initial = "DOCE_VEINTICUATRO")
-    val tipoTurno = TipoTurno.valueOf(tipoTurnoActivoStr)
+    val tipoTurno = safeParseTipoTurno(tipoTurnoActivoStr)
 
     // Leer configuración 12Hx24H
     val compania12Str by repository.companiaSeleccionada.collectAsState(initial = "AMARILLA")
-    val compania12 = Compania.valueOf(compania12Str)
+    val compania12 = safeParseCompania(compania12Str, Compania.AMARILLA)
     val dEntrada by repository.diaEntrada.collectAsState(initial = "6:00 AM")
     val dSalida by repository.diaSalida.collectAsState(initial = "6:00 PM")
     val nEntrada by repository.nocheEntrada.collectAsState(initial = "6:00 PM")
@@ -106,7 +108,7 @@ fun CalendarioScreen() {
 
     // Leer configuración 24Hx48H
     val compania24Str by repository.compania24Seleccionada.collectAsState(initial = "AZUL")
-    val compania24 = Compania.valueOf(compania24Str)
+    val compania24 = safeParseCompania(compania24Str, Compania.AZUL)
     val entrada24 by repository.entrada24.collectAsState(initial = "6:00 AM")
     val salida24 by repository.salida24.collectAsState(initial = "6:00 AM")
     
@@ -115,7 +117,7 @@ fun CalendarioScreen() {
     
     // Leer configuración 10Dx5D
     val compania10Str by repository.compania10Seleccionada.collectAsState(initial = "ORION")
-    val compania10 = Compania.valueOf(compania10Str)
+    val compania10 = safeParseCompania(compania10Str, Compania.ORION)
     val entrada10 by repository.entrada10.collectAsState(initial = "7:00 AM")
     val salida10 by repository.salida10.collectAsState(initial = "7:00 PM")
     

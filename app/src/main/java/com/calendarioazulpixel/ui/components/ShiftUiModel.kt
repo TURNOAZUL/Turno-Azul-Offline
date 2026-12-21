@@ -21,7 +21,9 @@ data class ShiftUiData(
     val entradaFecha: String = "",
     val salidaFecha: String = "",
     val isLibre: Boolean = false,
-    val subturnoPrefix: String = "" // Añadido para guardar información de subturno
+    val subturnoPrefix: String = "", // Añadido para guardar información de subturno
+    val workBlockStartMillis: Long = 0L, // Inicio de la jornada laboral de 12h
+    val workBlockEndMillis: Long = 0L   // Fin de la jornada laboral de 12h
 )
 
 // Helper para saber si una hora es menor que otra (cruza la medianoche)
@@ -33,6 +35,15 @@ fun parseTimeToMinutes(timeStr: String): Int {
     if (isPm && h < 12) h += 12
     if (!isPm && h == 12) h = 0
     return h * 60 + m
+}
+
+// Convierte horas tipo "6:00 AM" / "6:00 PM" a formato militar de 24 horas "06:00" / "18:00"
+fun formatTo24HourFormat(timeStr: String): String {
+    if (timeStr.isBlank()) return ""
+    val minutesTotal = parseTimeToMinutes(timeStr)
+    val h = minutesTotal / 60
+    val m = minutesTotal % 60
+    return String.format(java.util.Locale.US, "%02d:%02d", h, m)
 }
 
 // Función centralizada que usan Inicio y Calendario para dibujar los turnos
@@ -57,53 +68,84 @@ fun getShiftUiData(
             val turno = ShiftCalculator.calcularTurno(timeInMillis, compania)
             when (turno) {
                 TurnoType.DIA -> {
-                    val crossesMidnight = parseTimeToMinutes(dSalida) <= parseTimeToMinutes(dEntrada)
+                    val sub = ShiftCalculator.calcularSubturno(timeInMillis, TurnoType.DIA, subDia, refDia, subNoche, refNoche, compania)
+                    val subTxt = if (sub.isNotEmpty()) "$sub.º TURNO " else ""
+                    
+                    val (horaEntradaSub, horaSalidaSub) = if (sub == "3") {
+                        Pair("12:00 PM", dSalida)
+                    } else {
+                        Pair(dEntrada, "12:00 PM")
+                    }
+
+                    val crossesMidnight = parseTimeToMinutes(horaSalidaSub) <= parseTimeToMinutes(horaEntradaSub)
                     val calSalida = cal.clone() as java.util.Calendar
                     if (crossesMidnight) calSalida.add(java.util.Calendar.DAY_OF_YEAR, 1)
                     val fechaSalida = dateFormater.format(calSalida.time).replaceFirstChar { it.uppercase() }
                     
-                    val sub = ShiftCalculator.calcularSubturno(timeInMillis, TurnoType.DIA, subDia, refDia, subNoche, refNoche, compania)
-                    val subTxt = if (sub.isNotEmpty()) "$sub.º TURNO " else ""
-                    
+                    val blockStart = (cal.clone() as java.util.Calendar).apply {
+                        set(java.util.Calendar.HOUR_OF_DAY, 6)
+                        set(java.util.Calendar.MINUTE, 0)
+                        set(java.util.Calendar.SECOND, 0)
+                        set(java.util.Calendar.MILLISECOND, 0)
+                    }.timeInMillis
+                    val blockEnd = blockStart + (12 * 3600 * 1000L)
+
                     ShiftUiData(
                         title = "DÍA", 
                         icon = "☀️", 
                         bgColor = DayShiftBg, 
                         textColor = DayShiftText, 
-                        shortHours = "$dEntrada\n$dSalida", 
-                        longHours = "$dEntrada - $dSalida",
-                        entradaHora = dEntrada,
-                        salidaHora = dSalida,
+                        shortHours = "$horaEntradaSub\n$horaSalidaSub", 
+                        longHours = "$horaEntradaSub - $horaSalidaSub",
+                        entradaHora = horaEntradaSub,
+                        salidaHora = horaSalidaSub,
                         entradaFecha = fechaEntrada,
                         salidaFecha = fechaSalida,
                         isLibre = false,
-                        subturnoPrefix = subTxt
+                        subturnoPrefix = subTxt,
+                        workBlockStartMillis = blockStart,
+                        workBlockEndMillis = blockEnd
                     )
                 }
                 TurnoType.NOCHE -> {
-                    val crossesMidnight = parseTimeToMinutes(nSalida) <= parseTimeToMinutes(nEntrada)
-                    val calSalida = cal.clone() as java.util.Calendar
-                    if (crossesMidnight) calSalida.add(java.util.Calendar.DAY_OF_YEAR, 1)
-                    val fechaSalida = dateFormater.format(calSalida.time).replaceFirstChar { it.uppercase() }
-                    
                     val sub = ShiftCalculator.calcularSubturno(timeInMillis, TurnoType.NOCHE, subDia, refDia, subNoche, refNoche, compania)
                     val prefixStr = if (sub == "1") "1.er" else "$sub.º"
                     val subTxt = if (sub.isNotEmpty()) "$prefixStr TURNO " else ""
                     
-                    // Lógica normal para la etiqueta "HOY me toca Noche"
+                    val (horaEntradaSub, horaSalidaSub) = if (sub == "1") {
+                        Pair("12:00 AM", nSalida)
+                    } else {
+                        Pair(nEntrada, "12:00 AM")
+                    }
+
+                    val crossesMidnight = parseTimeToMinutes(horaSalidaSub) <= parseTimeToMinutes(horaEntradaSub)
+                    val calSalida = cal.clone() as java.util.Calendar
+                    if (crossesMidnight && horaSalidaSub != "12:00 AM") calSalida.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                    val fechaSalida = dateFormater.format(calSalida.time).replaceFirstChar { it.uppercase() }
+                    
+                    val blockStart = (cal.clone() as java.util.Calendar).apply {
+                        set(java.util.Calendar.HOUR_OF_DAY, 18)
+                        set(java.util.Calendar.MINUTE, 0)
+                        set(java.util.Calendar.SECOND, 0)
+                        set(java.util.Calendar.MILLISECOND, 0)
+                    }.timeInMillis
+                    val blockEnd = blockStart + (12 * 3600 * 1000L)
+
                     ShiftUiData(
                         title = "NOCHE", 
                         icon = "🌙", 
                         bgColor = NightShiftBg1, 
                         textColor = Color.White, 
-                        shortHours = "$nEntrada\n$nSalida", 
-                        longHours = "$nEntrada  →  $nSalida",
-                        entradaHora = nEntrada,
-                        salidaHora = nSalida,
+                        shortHours = "$horaEntradaSub\n$horaSalidaSub", 
+                        longHours = "$horaEntradaSub  →  $horaSalidaSub",
+                        entradaHora = horaEntradaSub,
+                        salidaHora = horaSalidaSub,
                         entradaFecha = fechaEntrada,
                         salidaFecha = fechaSalida,
                         isLibre = false,
-                        subturnoPrefix = subTxt
+                        subturnoPrefix = subTxt,
+                        workBlockStartMillis = blockStart,
+                        workBlockEndMillis = blockEnd
                     )
                 }
                 else -> {
