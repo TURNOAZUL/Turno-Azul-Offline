@@ -38,16 +38,15 @@ fun safeParseCompania(str: String?, default: Compania = Compania.AMARILLA): Comp
 object ShiftCalculator {
 
     /**
-     * Calcula qué turno toca para el ciclo 12H x 24H
+     * Calcula qué turno toca para el ciclo 12H x 24H.
+     * Basado en la rotación oficial de 6 días: 1.º NOCHE -> LIBRE -> 2.º DÍA -> 4.º NOCHE -> LIBRE -> 3.er DÍA.
      */
     fun calcularTurno(targetTimeInMillis: Long, compania: Compania): TurnoType {
         val calTarget = Calendar.getInstance().apply { timeInMillis = targetTimeInMillis }
         
-        // REGLA ABSOLUTA DEL SISTEMA 12H x 24H:
-        // C. Amarilla el 13 de octubre de 2026 es NOCHE (1).
-        // Por lo tanto, el 12 de octubre de 2026 para C. Amarilla fue DÍA (0).
+        // ANCLA ABSOLUTA 12H x 24H: 24 de Diciembre de 2026 es 1.er TURNO NOCHE para C. Amarilla (Posición 0).
         val calAnchor = Calendar.getInstance().apply {
-            set(2026, Calendar.OCTOBER, 12, 0, 0, 0)
+            set(2026, Calendar.DECEMBER, 24, 0, 0, 0)
             set(Calendar.MILLISECOND, 0)
         }
         
@@ -66,18 +65,21 @@ object ShiftCalculator {
 
         val companyOffset = when (compania) {
             Compania.AMARILLA -> 0
-            Compania.AZUL -> 1
-            Compania.ROJA -> 2
+            Compania.AZUL -> 2
+            Compania.ROJA -> 4
             else -> 0
         }
 
         val effectiveDiff = diffDays - companyOffset
-        val modulo = ((effectiveDiff % 3) + 3) % 3
+        val modulo = ((effectiveDiff % 6) + 6) % 6
 
         return when (modulo.toInt()) {
-            0 -> TurnoType.DIA
-            1 -> TurnoType.NOCHE
-            2 -> TurnoType.LIBRE
+            0 -> TurnoType.NOCHE
+            1 -> TurnoType.LIBRE
+            2 -> TurnoType.DIA
+            3 -> TurnoType.NOCHE
+            4 -> TurnoType.LIBRE
+            5 -> TurnoType.DIA
             else -> TurnoType.LIBRE
         }
     }
@@ -216,7 +218,7 @@ object ShiftCalculator {
     
     /**
      * Calcula el subturno para un día específico de 12H x 24H.
-     * Solo válido si calcularTurno(...) == TurnoType.DIA o NOCHE.
+     * Garantiza de forma estricta la secuencia: 1.º NOCHE -> LIBRE -> 2.º DÍA -> 4.º NOCHE -> LIBRE -> 3.er DÍA -> 1.er NOCHE.
      */
     fun calcularSubturno(
         targetTimeInMillis: Long, 
@@ -227,69 +229,41 @@ object ShiftCalculator {
     ): String {
         if (tipo != TurnoType.DIA && tipo != TurnoType.NOCHE) return ""
         
+        val calTarget = Calendar.getInstance().apply { timeInMillis = targetTimeInMillis }
         val calAnchor = Calendar.getInstance().apply {
-            set(2026, Calendar.OCTOBER, 12, 0, 0, 0)
+            set(2026, Calendar.DECEMBER, 24, 0, 0, 0)
             set(Calendar.MILLISECOND, 0)
         }
         
-        fun getCycleIndex(millis: Long): Long {
-            if (millis == 0L) return 0L
-            val cal = Calendar.getInstance().apply { timeInMillis = millis }
-            cal.set(Calendar.HOUR_OF_DAY, 0)
-            cal.set(Calendar.MINUTE, 0)
-            cal.set(Calendar.SECOND, 0)
-            cal.set(Calendar.MILLISECOND, 0)
-            val diffDays = Math.round((cal.timeInMillis - calAnchor.timeInMillis).toDouble() / (1000 * 60 * 60 * 24)).toLong()
-            val companyOffset = when (compania) {
-                Compania.AMARILLA -> 0
-                Compania.AZUL -> 1
-                Compania.ROJA -> 2
-                else -> 0
-            }
-            val effectiveDiff = diffDays - companyOffset
-            return Math.floorDiv(effectiveDiff, 3L)
+        fun zeroTime(c: Calendar) {
+            c.set(Calendar.HOUR_OF_DAY, 0)
+            c.set(Calendar.MINUTE, 0)
+            c.set(Calendar.SECOND, 0)
+            c.set(Calendar.MILLISECOND, 0)
+        }
+        
+        zeroTime(calTarget)
+        zeroTime(calAnchor)
+        
+        val diffMillis = calTarget.timeInMillis - calAnchor.timeInMillis
+        val diffDays = Math.round(diffMillis.toDouble() / (1000 * 60 * 60 * 24)).toLong()
+
+        val companyOffset = when (compania) {
+            Compania.AMARILLA -> 0
+            Compania.AZUL -> 2
+            Compania.ROJA -> 4
+            else -> 0
         }
 
-        val targetCycle = getCycleIndex(targetTimeInMillis)
+        val effectiveDiff = diffDays - companyOffset
+        val modulo = ((effectiveDiff % 6) + 6) % 6
 
-        return if (tipo == TurnoType.NOCHE) {
-            val effectiveSubNoche = if (refNoche > 0L) {
-                subNoche
-            } else if (refDia > 0L) {
-                if (subDia == "3") "1" else "4"
-            } else {
-                if (subNoche.isNotBlank()) subNoche else "4"
-            }
-            
-            val effectiveRef = if (refNoche > 0L) refNoche else refDia
-            
-            if (effectiveRef == 0L) {
-                effectiveSubNoche
-            } else {
-                val recentCycle = getCycleIndex(effectiveRef)
-                val deltaCycles = targetCycle - recentCycle
-                val isSamePair = (deltaCycles % 2L == 0L)
-                if (isSamePair) effectiveSubNoche else (if (effectiveSubNoche == "1") "4" else "1")
-            }
-        } else { // TurnoType.DIA
-            val effectiveSubDia = if (refDia > 0L) {
-                subDia
-            } else if (refNoche > 0L) {
-                if (subNoche == "1") "3" else "2"
-            } else {
-                if (subDia.isNotBlank()) subDia else "2"
-            }
-            
-            val effectiveRef = if (refDia > 0L) refDia else refNoche
-            
-            if (effectiveRef == 0L) {
-                effectiveSubDia
-            } else {
-                val recentCycle = getCycleIndex(effectiveRef)
-                val deltaCycles = targetCycle - recentCycle
-                val isSamePair = (deltaCycles % 2L == 0L)
-                if (isSamePair) effectiveSubDia else (if (effectiveSubDia == "3") "2" else "3")
-            }
+        return when (modulo.toInt()) {
+            0 -> "1" // 1.er TURNO NOCHE (24 de dic)
+            2 -> "2" // 2.º TURNO DÍA (26 de dic)
+            3 -> "4" // 4.º TURNO NOCHE (27 de dic)
+            5 -> "3" // 3.er TURNO DÍA (29 de dic)
+            else -> if (tipo == TurnoType.NOCHE) "1" else "2"
         }
     }
 }

@@ -44,9 +44,24 @@ import com.calendarioazulpixel.ui.components.getShiftUiData
 import com.calendarioazulpixel.ui.components.parseTimeToMinutes
 import com.calendarioazulpixel.ui.components.formatTo24HourFormat
 import com.calendarioazulpixel.ui.components.ProfileAvatarImage
+import com.calendarioazulpixel.ui.theme.BackgroundLight
+import com.calendarioazulpixel.ui.theme.BlueLight
+import com.calendarioazulpixel.ui.theme.BluePrimary
+import com.calendarioazulpixel.ui.theme.BlueSecondary
+import com.calendarioazulpixel.ui.theme.DayShiftBg
+import com.calendarioazulpixel.ui.theme.DayShiftText
+import com.calendarioazulpixel.ui.theme.FreeShiftBg
+import com.calendarioazulpixel.ui.theme.FreeShiftText
+import com.calendarioazulpixel.ui.theme.NightShiftBg1
+import com.calendarioazulpixel.ui.theme.NightShiftBg2
+import com.calendarioazulpixel.ui.theme.NightShiftBg3
+import com.calendarioazulpixel.ui.theme.SurfaceWhite
+import com.calendarioazulpixel.ui.theme.TextPrimary
+import com.calendarioazulpixel.ui.theme.TextSecondary
+import com.calendarioazulpixel.ui.theme.Trabajo24Bg1
+import com.calendarioazulpixel.ui.theme.Trabajo24Bg3
 import java.util.Date
 import com.calendarioazulpixel.ui.navigation.Screen
-import com.calendarioazulpixel.ui.theme.*
 import com.calendarioazulpixel.util.SosContactResult
 import com.calendarioazulpixel.util.SosLocationResult
 import com.calendarioazulpixel.util.SosManager
@@ -175,7 +190,7 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
         sub24, ref24
     )
 
-    // Datos del turno de ayer
+    // Datos del turno de ayer y anteayer (para calcular la ventana exacta de 24h de descanso)
     val ayerMillis = todayMillis - 86400000L
     val ayerUiData = getShiftUiData(
         ayerMillis, tipoTurno, compania,
@@ -186,15 +201,25 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
         sub24, ref24
     )
 
-    // Determinar los próximos días de la rotación cronológica real (incluyendo libres)
+    val anteAyerMillis = todayMillis - (2 * 86400000L)
+    val anteAyerUiData = getShiftUiData(
+        anteAyerMillis, tipoTurno, compania,
+        dEntrada, dSalida, nEntrada, nSalida,
+        entrada24, salida24,
+        entrada10, salida10,
+        subDia, subNoche, refDia, refNoche,
+        sub24, ref24
+    )
+
+    // Determinar los próximos días de la rotación cronológica real (incluyendo hoy)
     val proximosDiasRotacion = remember(todayMillis, tipoTurno, compania, dEntrada, dSalida, nEntrada, nSalida, entrada24, salida24, entrada10, salida10, subDia, subNoche, refDia, refNoche, sub24, ref24) {
         val list = mutableListOf<Pair<String, ShiftUiData>>()
         val cal = todayCal.clone() as Calendar
         val format = SimpleDateFormat("EEE, d MMM", Locale("es", "ES"))
-        for (offset in 1..4) {
+        for (offset in 0..4) {
             val checkMillis = todayMillis + (offset * 86400000L)
             val uiData = getShiftUiData(checkMillis, tipoTurno, compania, dEntrada, dSalida, nEntrada, nSalida, entrada24, salida24, entrada10, salida10, subDia, subNoche, refDia, refNoche, sub24, ref24)
-            val dayName = if (offset == 1) "Mañana" else {
+            val dayName = if (offset == 0) "Hoy" else if (offset == 1) "Mañana" else {
                 val calCheck = cal.clone() as Calendar
                 calCheck.add(Calendar.DAY_OF_YEAR, offset)
                 format.format(calCheck.timeInMillis).replaceFirstChar { it.uppercase() }
@@ -225,8 +250,10 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
             EstadoActualSection(
                 todayUiData = todayUiData,
                 ayerUiData = ayerUiData,
+                anteAyerUiData = anteAyerUiData,
                 nowMillis = currentTimeMillis,
-                todayMillis = todayMillis
+                todayMillis = todayMillis,
+                proximosWorkShifts = proximosDiasRotacion
             )
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -268,8 +295,10 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
 private fun EstadoActualSection(
     todayUiData: ShiftUiData,
     ayerUiData: ShiftUiData,
+    anteAyerUiData: ShiftUiData,
     nowMillis: Long,
-    todayMillis: Long
+    todayMillis: Long,
+    proximosWorkShifts: List<Pair<String, ShiftUiData>> = emptyList()
 ) {
     val dateFormater = remember { SimpleDateFormat("EEE., d MMM.", Locale("es", "ES")) }
     val todayDateStr = remember(todayMillis) { dateFormater.format(todayMillis).uppercase() }
@@ -295,17 +324,49 @@ private fun EstadoActualSection(
         "${todayUiData.subturnoPrefix}${todayUiData.title}"
     } else todayUiData.title
 
-    // Evaluación del fin del descanso de 24h tras el último servicio cumplido
-    val calAyerExit = Calendar.getInstance().apply { timeInMillis = todayMillis - 86400000L }
-    val exitMinAyer = parseTimeToMinutes(ayerUiData.salidaHora)
-    calAyerExit.set(Calendar.HOUR_OF_DAY, exitMinAyer / 60)
-    calAyerExit.set(Calendar.MINUTE, exitMinAyer % 60)
-    calAyerExit.set(Calendar.SECOND, 0)
+    // Búsqueda determinista del bloque de descanso de 24h activo (evaluando hoy, ayer y anteayer)
+    val activeRestBlockInfo = remember(nowMillis, todayMillis, todayUiData, ayerUiData, anteAyerUiData) {
+        var startRestM = 0L
+        var endRestM = 0L
+        var completedSub = "3.º TURNO DÍA"
 
-    val exitMillisAyer = if (ayerUiData.isLibre) 0L else calAyerExit.timeInMillis
-    val restEndMillisAyer = if (exitMillisAyer > 0L) exitMillisAyer + (24 * 3600 * 1000L) else 0L
+        // 1. Probar si la jornada de HOY ya finalizó y estamos en su descanso de 24h
+        if (!todayUiData.isLibre && todayUiData.workBlockEndMillis > 0L && nowMillis >= todayUiData.workBlockEndMillis) {
+            startRestM = todayUiData.workBlockEndMillis
+            endRestM = startRestM + (24 * 3600 * 1000L)
+            val pref = if (todayUiData.subturnoPrefix.isNotBlank()) todayUiData.subturnoPrefix else ""
+            completedSub = "${pref}${todayUiData.title}"
+        } 
+        // 2. Probar si estamos dentro del descanso generado por la jornada de AYER
+        else if (!ayerUiData.isLibre && ayerUiData.workBlockEndMillis > 0L) {
+            val sM = ayerUiData.workBlockEndMillis
+            val eM = sM + (24 * 3600 * 1000L)
+            if (nowMillis >= sM && nowMillis < eM) {
+                startRestM = sM
+                endRestM = eM
+                val pref = if (ayerUiData.subturnoPrefix.isNotBlank()) ayerUiData.subturnoPrefix else ""
+                completedSub = "${pref}${ayerUiData.title}"
+            }
+        } 
+        // 3. Probar si estamos dentro del descanso generado por la jornada de ANTEAYER
+        else if (!anteAyerUiData.isLibre && anteAyerUiData.workBlockEndMillis > 0L) {
+            val sM = anteAyerUiData.workBlockEndMillis
+            val eM = sM + (24 * 3600 * 1000L)
+            if (nowMillis >= sM && nowMillis < eM) {
+                startRestM = sM
+                endRestM = eM
+                val pref = if (anteAyerUiData.subturnoPrefix.isNotBlank()) anteAyerUiData.subturnoPrefix else ""
+                completedSub = "${pref}${anteAyerUiData.title}"
+            }
+        }
 
-    val isRest24Active = if (restEndMillisAyer > 0L) nowMillis < restEndMillisAyer else todayUiData.isLibre
+        Triple(startRestM, endRestM, completedSub)
+    }
+
+    val exitMillisAyer = activeRestBlockInfo.first
+    val restEndMillisAyer = activeRestBlockInfo.second
+    val ultimoTurnoCompletado = activeRestBlockInfo.third
+    val isRest24Active = if (restEndMillisAyer > 0L) (nowMillis >= exitMillisAyer && nowMillis < restEndMillisAyer) else todayUiData.isLibre
 
     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
         // Pestaña de Encabezado Superior
@@ -464,7 +525,16 @@ private fun EstadoActualSection(
 
                         Spacer(modifier = Modifier.width(10.dp))
 
-                        // COLUMNA DERECHA: SUBTURNO REALIZADO
+                        // COLUMNA DERECHA: SUBTURNO ASIGNADO O REALIZADO
+                        val activeSubEndMin = parseTimeToMinutes(todayUiData.salidaHora)
+                        val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+                        val nowMinutes = nowCal.get(Calendar.HOUR_OF_DAY) * 60 + nowCal.get(Calendar.MINUTE)
+                        val isSubturnDone = nowMinutes >= activeSubEndMin
+
+                        val rightLabel = if (isSubturnDone) "Subturno realizado" else "Subturno asignado"
+                        val rightIcon = if (isSubturnDone) Icons.Default.CheckCircle else Icons.Default.Schedule
+                        val rightIconTint = if (isSubturnDone) Color(0xFF4CAF50) else BluePrimary
+
                         Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.EventAvailable,
@@ -475,23 +545,23 @@ private fun EstadoActualSection(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
-                                    text = "Subturno realizado",
+                                    text = rightLabel,
                                     fontSize = 10.5.sp,
                                     color = TextSecondary,
                                     lineHeight = 12.sp
                                 )
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        text = if (todayUiData.subturnoPrefix.isNotBlank()) todayUiData.subturnoPrefix.trim() else "2.º Turno",
+                                        text = if (todayUiData.subturnoPrefix.isNotBlank()) todayUiData.subturnoPrefix.trim() else "3.er Turno",
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = BluePrimary
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Icon(
-                                        imageVector = Icons.Default.CheckCircle,
+                                        imageVector = rightIcon,
                                         contentDescription = null,
-                                        tint = Color(0xFF4CAF50),
+                                        tint = rightIconTint,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -504,15 +574,20 @@ private fun EstadoActualSection(
                         }
                     }
                 } else {
-                    // MODO LIBRE (24H DE DESCANSO CONTINUO)
+                    // MODO LIBRE (24H DE DESCANSO CONTINUO - MUESTRA INICIO, FIN Y PRÓXIMO INGRESO)
                     val diffRest = if (restEndMillisAyer > 0L) (restEndMillisAyer - nowMillis).coerceAtLeast(0L) else 0L
                     val hRest = (diffRest / (1000 * 60 * 60)) % 24
                     val mRest = (diffRest / (1000 * 60)) % 60
+                    val timeRemainingStr = String.format(Locale.US, "%02d h %02d min", hRest, mRest)
 
-                    val ultimoTurnoCompletado = if (!ayerUiData.isLibre) {
-                        val pref = if (ayerUiData.subturnoPrefix.isNotBlank()) ayerUiData.subturnoPrefix else ""
-                        "${pref}${ayerUiData.title}"
-                    } else "3.º TURNO DÍA"
+                    val formatFull = remember { SimpleDateFormat("EEEE d 'de' MMMM, HH:mm", Locale("es", "ES")) }
+                    val startRestStr = if (exitMillisAyer > 0L) formatFull.format(Date(exitMillisAyer)).replaceFirstChar { it.uppercase() } else "Domingo 20 de diciembre, 18:00"
+                    val endRestStr = if (restEndMillisAyer > 0L) formatFull.format(Date(restEndMillisAyer)).replaceFirstChar { it.uppercase() } else "Lunes 21 de diciembre, 18:00"
+
+                    val nextShiftObj = proximosWorkShifts.firstOrNull { (!it.second.isLibre && it.second.workBlockStartMillis >= restEndMillisAyer) }?.second ?: proximosWorkShifts.firstOrNull { !it.second.isLibre }?.second
+                    val nextSubturnStr = if (nextShiftObj != null && nextShiftObj.subturnoPrefix.isNotBlank()) {
+                        "${nextShiftObj.subturnoPrefix}${nextShiftObj.title}"
+                    } else "4.º Turno Noche"
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -526,35 +601,68 @@ private fun EstadoActualSection(
                         }
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
+                            Surface(
+                                color = Color(0xFF1B5E20).copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = "DESCANSO ACTUAL",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp,
+                                    color = FreeShiftText,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = "LIBRE",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 24.sp,
                                 color = FreeShiftText
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Descanso por 24 horas",
-                                fontWeight = FontWeight.Normal,
-                                fontSize = 13.sp,
-                                color = FreeShiftText.copy(alpha = 0.85f)
-                            )
-                            if (diffRest > 0L) {
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "Tiempo restante: ${String.format(Locale.US, "%02d h %02d min", hRest, mRest)}",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = FreeShiftText
-                                )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider(color = Color(0xFFA5D6A7).copy(alpha = 0.5f), thickness = 1.dp)
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // FILA DE 2 COLUMNAS (FECHAS DE DESCANSO Y PRÓXIMO INGRESO)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // COLUMNA IZQUIERDA: TIEMPO RESTANTE Y FECHAS
+                        Column(modifier = Modifier.weight(1.1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.HourglassTop, contentDescription = null, tint = Color(0xFF00897B), modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Tiempo restante:", fontSize = 11.sp, color = TextSecondary)
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(timeRemainingStr, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF2E7D32))
                             }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("• Inicio: $startRestStr", fontSize = 10.5.sp, color = TextPrimary)
+                            Text("• Fin: $endRestStr", fontSize = 10.5.sp, color = TextPrimary, fontWeight = FontWeight.Bold)
+                        }
+
+                        // SEPARADOR VERTICAL
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(46.dp)
+                                .background(Color(0xFFA5D6A7).copy(alpha = 0.6f))
+                        )
+
+                        Spacer(modifier = Modifier.width(10.dp))
+
+                        // COLUMNA DERECHA: PRÓXIMO INGRESO Y SUBTURNO
+                        Column(modifier = Modifier.weight(0.9f)) {
+                            Text("Próximo ingreso:", fontSize = 10.5.sp, color = TextSecondary)
+                            Text(endRestStr, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = BluePrimary)
                             Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Turno finalizado: $ultimoTurnoCompletado",
-                                fontWeight = FontWeight.Normal,
-                                fontSize = 12.sp,
-                                color = FreeShiftText.copy(alpha = 0.75f)
-                            )
+                            Text("Subturno:", fontSize = 10.5.sp, color = TextSecondary)
+                            Text(nextSubturnStr, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = BluePrimary)
                         }
                     }
                 }
@@ -606,11 +714,15 @@ private fun ProximoTurnoSection(
         else -> "AL FINALIZAR LA DISPONIBILIDAD"
     }
 
-    val nextShift = remember(isWorkingNow, todayUiData, proximosWorkShifts) {
-        if (!todayUiData.isLibre && !isWorkingNow) {
+    val nextShift = remember(nowMillis, isWorkingNow, isRest24Active, todayUiData, proximosWorkShifts, restEndMillisAyer) {
+        if (isRest24Active) {
+            proximosWorkShifts.firstOrNull { (!it.second.isLibre && it.second.workBlockStartMillis >= restEndMillisAyer) }?.second
+                ?: proximosWorkShifts.firstOrNull { !it.second.isLibre }?.second
+        } else if (!todayUiData.isLibre && !isWorkingNow) {
             todayUiData
         } else {
-            proximosWorkShifts.firstOrNull()?.second
+            proximosWorkShifts.firstOrNull { (!it.second.isLibre && it.second.workBlockStartMillis > nowMillis) }?.second
+                ?: proximosWorkShifts.firstOrNull { !it.second.isLibre }?.second
         }
     }
 

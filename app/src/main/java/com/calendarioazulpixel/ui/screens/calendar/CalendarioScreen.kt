@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.*
@@ -35,6 +38,7 @@ import com.calendarioazulpixel.ui.components.getShiftUiData
 import com.calendarioazulpixel.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 data class CalendarDay(
@@ -339,7 +343,8 @@ fun CalendarioScreen() {
                 uiData = selectedUiData, 
                 dateString = selectedDateStr, 
                 compania = compania,
-                tipoTurno = tipoTurno
+                tipoTurno = tipoTurno,
+                selectedDateMillis = selectedDateMillis
             )
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -428,119 +433,187 @@ fun SelectedDayCard(
     uiData: ShiftUiData,
     dateString: String,
     compania: Compania,
-    tipoTurno: TipoTurno
+    tipoTurno: TipoTurno,
+    selectedDateMillis: Long = 0L
 ) {
-    val isDark = uiData.title.contains("NOCHE") || uiData.title.contains("LABORAL 24H") || uiData.title.contains("PRIMER TURNO") || uiData.title == "DISPONIBLE"
-    val bgGradient = if (isDark) {
-        val colors = when {
-            uiData.title.contains("NOCHE") -> listOf(NightShiftBg1, NightShiftBg2, NightShiftBg3)
-            uiData.title.contains("LABORAL 24H") -> listOf(Trabajo24Bg1, Trabajo24Bg3)
-            uiData.title.contains("PRIMER TURNO") || uiData.title == "DISPONIBLE" -> listOf(Color(0xFF5B9BE8), BlueSecondary)
-            else -> listOf(uiData.bgColor, uiData.bgColor)
-        }
-        Brush.horizontalGradient(colors)
-    } else {
-        Brush.horizontalGradient(listOf(uiData.bgColor, uiData.bgColor))
-    }
-
-    val textColor = if (isDark) Color.White else uiData.textColor
-    val compNombre = "Compañía " + compania.name.lowercase().replaceFirstChar { it.uppercase() }
-    
+    val compNombre = "C. " + compania.name.lowercase().replaceFirstChar { it.uppercase() }
     val turnoNombreStr = when (tipoTurno) {
         TipoTurno.DOCE_VEINTICUATRO -> "12H × 24H"
         TipoTurno.VEINTICUATRO_CUARENTA_OCHO -> "24H × 48H"
         TipoTurno.DIEZ_CINCO -> "10D × 5D"
     }
+
+    val calSelected = Calendar.getInstance().apply { timeInMillis = selectedDateMillis }
+    val dayOfWeekStr = SimpleDateFormat("EEE,", Locale("es", "ES")).format(calSelected.time).replaceFirstChar { it.uppercase() }
+    val dayNumberStr = calSelected.get(Calendar.DAY_OF_MONTH).toString()
+    val monthYearStr = SimpleDateFormat("MMM yyyy", Locale("es", "ES")).format(calSelected.time).replaceFirstChar { it.uppercase() }
+
+    val displaySubturnTitle = if (uiData.isLibre) {
+        "JORNADA: LIBRE"
+    } else if (uiData.subturnoPrefix.isNotBlank()) {
+        "JORNADA: ${uiData.subturnoPrefix}${uiData.title}"
+    } else "JORNADA: ${uiData.title}"
+
+    val isNoche = uiData.title.contains("NOCHE")
+    val isSub1 = uiData.subturnoPrefix.contains("1")
+    val isSub2 = uiData.subturnoPrefix.contains("2")
+    val isSub3 = uiData.subturnoPrefix.contains("3")
+    val isSub4 = uiData.subturnoPrefix.contains("4")
+
+    val entMil = com.calendarioazulpixel.ui.components.formatTo24HourFormat(uiData.entradaHora)
+    val salMil = com.calendarioazulpixel.ui.components.formatTo24HourFormat(uiData.salidaHora)
+    val nextDayDateStr = SimpleDateFormat("d 'de' MMM.", Locale("es", "ES")).format(Date(selectedDateMillis + 86400000L))
+
+    val trabStr = if (isSub1) "$entMil – $salMil ($nextDayDateStr)" else if (isSub4) "$entMil – $salMil ($nextDayDateStr)" else "$entMil – $salMil"
+    val dispStr = when {
+        isSub1 -> "18:00 – 00:00"
+        isSub2 -> "12:00 – 18:00"
+        isSub3 -> "06:00 – 12:00"
+        isSub4 -> "00:00 – 06:00 ($nextDayDateStr)"
+        else -> "06:00 – 18:00"
+    }
     
+    val restStartM = uiData.workBlockEndMillis
+    val restEndM = if (restStartM > 0L) restStartM + (24 * 3600 * 1000L) else 0L
+    val restEndNextStr = SimpleDateFormat("d 'de' MMM.", Locale("es", "ES")).format(Date(restEndM))
+    val restStr = if (restStartM > 0L) {
+        "06:00 – 06:00 (Hasta el $restEndNextStr)"
+    } else "24 horas continuas de descanso"
+
     Card(
-        modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight(),
         shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(4.dp)
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF7FAFC)),
+        border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF90CAF9)),
+        elevation = CardDefaults.cardElevation(3.dp)
     ) {
-        Box(modifier = Modifier.fillMaxWidth().background(bgGradient).padding(20.dp)) {
-            Column(modifier = Modifier.fillMaxWidth().wrapContentHeight()) {
-                Row(modifier = Modifier.fillMaxWidth().wrapContentHeight(), verticalAlignment = Alignment.Top) {
-                    Box(modifier = Modifier.padding(top = 4.dp).size(60.dp).clip(CircleShape).background(Color.White.copy(alpha = if (isDark) 0.3f else 1f)), contentAlignment = Alignment.Center) {
-                        Text(uiData.icon, fontSize = 32.sp)
+        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+            // Fila Superior: Badge Compañía y Modalidad
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Surface(
+                    color = Color(0xFFE3F2FD),
+                    shape = RoundedCornerShape(8.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF90CAF9))
+                ) {
+                    Text(
+                        text = "$compNombre • $turnoNombreStr",
+                        color = BluePrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // COLUMNA IZQUIERDA: FECHA GRANDE
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.width(68.dp)
+                ) {
+                    Text(dayOfWeekStr, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BluePrimary)
+                    Text(dayNumberStr, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, color = BluePrimary, lineHeight = 38.sp)
+                    Text(monthYearStr, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
+                }
+
+                // SEPARADOR VERTICAL
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(64.dp)
+                        .background(Color.LightGray.copy(alpha = 0.5f))
+                )
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // COLUMNA DERECHA: JORNADA E INTERVALOS
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(uiData.icon, fontSize = 22.sp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = displaySubturnTitle,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = BluePrimary
+                        )
                     }
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(dateString, color = textColor, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            
-                            // Recuadro blanco pequeño y compacto (sin negrilla)
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    if (!uiData.isLibre) {
+                        // DISPONIBLE
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
-                                    .background(Color.White, RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFE8F5E9)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(turnoNombreStr, color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Normal, maxLines = 1)
+                                Icon(Icons.Default.Schedule, contentDescription = null, tint = Color(0xFF2E7D32), modifier = Modifier.size(13.dp))
                             }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("DISPONIBLE:", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(dispStr, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = BluePrimary)
                         }
+
                         Spacer(modifier = Modifier.height(4.dp))
-                        val isLaboral24 = uiData.title.contains("LABORAL 24H")
-                        
-                        if (isLaboral24) {
-                            Text("LABORAL 24H", color = textColor, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                            if (uiData.subturnoPrefix.isNotEmpty()) {
-                                Text(uiData.subturnoPrefix, color = textColor, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            }
-                        } else {
-                            val is12H = uiData.title == "DÍA" || uiData.title == "NOCHE"
-                            val isPrimerTurno = uiData.title.contains("PRIMER TURNO")
-                            val displayTitle = if (is12H && uiData.subturnoPrefix.isNotEmpty()) "${uiData.subturnoPrefix}${uiData.title}" else if (uiData.subturnoPrefix.isNotEmpty()) "${uiData.subturnoPrefix}\n${uiData.title}" else uiData.title
-                            
-                            val fs = when {
-                                isPrimerTurno -> 16.sp
-                                is12H -> 18.sp
-                                else -> 20.sp
-                            }
-                            
-                            Text(
-                                text = displayTitle, 
-                                color = textColor, 
-                                fontSize = fs, 
-                                fontWeight = FontWeight.ExtraBold, 
-                                maxLines = if (isPrimerTurno || displayTitle.contains("\n")) 2 else 1,
-                                lineHeight = 20.sp
-                            )
-                        }
-                        
-                        if (!uiData.isLibre) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text("${uiData.entradaHora} - ${uiData.salidaHora}", color = textColor, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                            if (uiData.entradaFecha != uiData.salidaFecha) {
-                                Text("(Día siguiente)", color = textColor.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        } else {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text("Día de descanso", color = textColor, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                        }
-                        
-                        // Margen extra final
-                        Spacer(modifier = Modifier.height(16.dp))
-                    }
-                }
-                
-                if (!uiData.isLibre) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    HorizontalDivider(color = textColor.copy(alpha = 0.2f))
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+
+                        // TRABAJANDO (DESTACADO)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Security, contentDescription = null, tint = textColor, modifier = Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(compNombre, color = textColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFE3F2FD)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Person, contentDescription = null, tint = BluePrimary, modifier = Modifier.size(13.dp))
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("TRABAJANDO:", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = BluePrimary)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Surface(
+                                color = Color(0xFFE3F2FD),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = trabStr,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = BluePrimary,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                )
+                            }
                         }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("Entrada: ${uiData.entradaHora}", color = textColor, fontSize = 12.sp)
-                            Text("Salida: ${uiData.salidaHora}", color = textColor, fontSize = 12.sp)
+                    } else {
+                        // MODO LIBRE / DESCANSO
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.8f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Schedule, contentDescription = null, tint = Color(0xFF2E7D32), modifier = Modifier.size(13.dp))
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("DESCANSO:", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(restStr, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
                         }
                     }
                 }
