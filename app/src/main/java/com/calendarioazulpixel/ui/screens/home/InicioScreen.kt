@@ -303,22 +303,27 @@ private fun EstadoActualSection(
     val dateFormater = remember { SimpleDateFormat("EEE., d MMM.", Locale("es", "ES")) }
     val todayDateStr = remember(todayMillis) { dateFormater.format(todayMillis).uppercase() }
 
-    // Evaluación de si el usuario está activamente en horario laboral de subturno
-    val isWorkingNow = remember(nowMillis, todayUiData) {
-        if (todayUiData.isLibre) false
-        else {
-            val startMin = parseTimeToMinutes(todayUiData.entradaHora)
-            val endMin = parseTimeToMinutes(todayUiData.salidaHora)
-            val calNow = Calendar.getInstance().apply { timeInMillis = nowMillis }
-            val nowMin = calNow.get(Calendar.HOUR_OF_DAY) * 60 + calNow.get(Calendar.MINUTE)
-
-            if (startMin < endMin) {
-                nowMin in startMin until endMin
-            } else {
-                nowMin >= startMin || nowMin < endMin
-            }
+    // Helper determinista para obtener el rango exacto en milisegundos del subturno activo de trabajo
+    fun getActiveDutyRange(data: ShiftUiData): Pair<Long, Long> {
+        if (data.isLibre || data.workBlockStartMillis == 0L) return Pair(0L, 0L)
+        val start = when {
+            data.subturnoPrefix.contains("1") -> data.workBlockStartMillis + (6 * 3600 * 1000L)
+            data.subturnoPrefix.contains("3") -> data.workBlockStartMillis + (6 * 3600 * 1000L)
+            else -> data.workBlockStartMillis
         }
+        val end = when {
+            data.subturnoPrefix.contains("4") -> data.workBlockStartMillis + (6 * 3600 * 1000L)
+            data.subturnoPrefix.contains("2") -> data.workBlockStartMillis + (6 * 3600 * 1000L)
+            else -> data.workBlockEndMillis
+        }
+        return Pair(start, end)
     }
+
+    val (todayDutyStart, todayDutyEnd) = getActiveDutyRange(todayUiData)
+    val (ayerDutyStart, ayerDutyEnd) = getActiveDutyRange(ayerUiData)
+
+    val isWorkingNow = (todayDutyStart > 0L && nowMillis >= todayDutyStart && nowMillis < todayDutyEnd) ||
+                       (ayerDutyStart > 0L && nowMillis >= ayerDutyStart && nowMillis < ayerDutyEnd)
 
     val subturnoLegible = if (todayUiData.subturnoPrefix.isNotBlank()) {
         "${todayUiData.subturnoPrefix}${todayUiData.title}"
@@ -408,6 +413,9 @@ private fun EstadoActualSection(
             ) {
                 if (isWorkingNow) {
                     // MODO TRABAJANDO
+                    val activeWorkShift = if (ayerDutyStart > 0L && nowMillis >= ayerDutyStart && nowMillis < ayerDutyEnd) ayerUiData else todayUiData
+                    val activeSubLegible = if (activeWorkShift.subturnoPrefix.isNotBlank()) "${activeWorkShift.subturnoPrefix}${activeWorkShift.title}" else activeWorkShift.title
+
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
@@ -416,7 +424,7 @@ private fun EstadoActualSection(
                                 .background(Color.White.copy(alpha = 0.8f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(todayUiData.icon, fontSize = 28.sp)
+                            Text(activeWorkShift.icon, fontSize = 28.sp)
                         }
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -428,7 +436,7 @@ private fun EstadoActualSection(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "$subturnoLegible (${formatTo24HourFormat(todayUiData.entradaHora)} – ${formatTo24HourFormat(todayUiData.salidaHora)})",
+                                text = "$activeSubLegible (${formatTo24HourFormat(activeWorkShift.entradaHora)} – ${formatTo24HourFormat(activeWorkShift.salidaHora)})",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = FreeShiftText.copy(alpha = 0.9f)
