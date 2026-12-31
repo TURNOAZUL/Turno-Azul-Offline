@@ -229,11 +229,13 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
         list
     }
 
+    val appColorsMain = com.calendarioazulpixel.ui.theme.LocalAppColors.current
+
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(BackgroundLight)
+                .background(appColorsMain.background)
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 16.dp) 
         ) {
@@ -397,6 +399,8 @@ private data class ProximoEventoUi(
 private fun ProximosTurnosSection(
     proximosWorkShifts: List<Pair<String, ShiftUiData>>
 ) {
+    val appColors = com.calendarioazulpixel.ui.theme.LocalAppColors.current
+
     // Tomar los 3 eventos siguientes DESPUÉS de hoy (drop(1).take(3))
     val tresProximosEventos = remember(proximosWorkShifts) {
         proximosWorkShifts.drop(1).take(3).map { (_, shift) ->
@@ -462,17 +466,17 @@ private fun ProximosTurnosSection(
                     val isNoche = evento.isNoche
                     val isLibre = evento.isLibre
 
-                    val cardBorder = if (isLibre) Color(0xFFA5D6A7) else if (isNoche) Color(0xFF90CAF9) else Color(0xFFFFE082)
+                    val cardBorder = if (isLibre) appColors.freeShiftBg else if (isNoche) appColors.nightShiftBg2 else appColors.borderAccent
                     
-                    val textColor = if (isLibre) Color.White else if (isNoche) Color.White else Color(0xFF3E2723)
-                    val iconTint = if (isLibre) Color.White else if (isNoche) Color.White else Color(0xFF5D4037)
+                    val textColor = if (isLibre) appColors.freeShiftText else if (isNoche) appColors.nightShiftText else appColors.dayShiftText
+                    val iconTint = textColor
 
                     val cardBrush = if (isNoche) {
-                        Brush.horizontalGradient(listOf(Color(0xFF0D47A1), Color(0xFF42A5F5)))
+                        Brush.horizontalGradient(listOf(appColors.nightShiftBg1, appColors.nightShiftBg2, appColors.nightShiftBg3))
                     } else if (isLibre) {
-                        Brush.horizontalGradient(listOf(Color(0xFF1B5E20), Color(0xFF81C784)))
+                        Brush.horizontalGradient(listOf(appColors.freeShiftBg, appColors.freeShiftBg))
                     } else {
-                        Brush.horizontalGradient(listOf(Color(0xFFF57F17), Color(0xFFFFF176)))
+                        Brush.horizontalGradient(listOf(appColors.dayShiftBg, appColors.dayShiftBg))
                     }
 
                     Surface(
@@ -709,68 +713,118 @@ private fun SubturnoChip(
 fun HeaderSection(avatarTipo: String, avatarPath: String, onProfileClick: () -> Unit = {}) {
     val context = LocalContext.current
     val repository = remember { PreferencesRepository(context) }
-    val perfilEstablecimiento by repository.perfilEstablecimiento.collectAsState(initial = "Patio de Seguridad")
+    val perfilEstablecimiento by repository.perfilEstablecimiento.collectAsState(initial = "cali")
     val connectivityObserver = remember { com.calendarioazulpixel.util.NetworkConnectivityObserver(context) }
     val status by connectivityObserver.observe().collectAsState(initial = com.calendarioazulpixel.util.ConnectivityStatus.Available)
     
+    val appColorsHeader = com.calendarioazulpixel.ui.theme.LocalAppColors.current
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-            .background(Brush.verticalGradient(colors = listOf(NightShiftBg1, NightShiftBg2, NightShiftBg3)))
+            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFF041126),
+                        Color(0xFF0A2B5E),
+                        appColorsHeader.primary,
+                        Color(0xFFE65100).copy(alpha = 0.25f)
+                    )
+                )
+            )
             .statusBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 20.dp)
+            .padding(horizontal = 20.dp, vertical = 18.dp)
     ) {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // NOMBRE DEL SISTEMA CENTRADO (SIN IMÁGENES A LOS LADOS)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onProfileClick() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Turno Azul",
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                    color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // FILA INFERIOR: DATOS REALES DEL USUARIO Y CONEXIÓN
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable { onProfileClick() }
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = Icons.Default.AssignmentInd, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                        Icon(
+                            imageVector = Icons.Default.AssignmentInd,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                            tint = Color.White
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = "Código de usuario: 104578", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "Código de usuario: 104578",
+                            color = Color.White,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                            tint = Color.White
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (perfilEstablecimiento.isNotBlank()) perfilEstablecimiento else "Patio de Seguridad",
+                            text = if (perfilEstablecimiento.isNotBlank()) perfilEstablecimiento else "cali",
                             color = Color.White.copy(alpha = 0.95f),
-                            fontSize = 14.sp,
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 }
-            }
-            
-            // Indicador de conexión (Offline First)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .background(Color.Black.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                val isConnected = status == com.calendarioazulpixel.util.ConnectivityStatus.Available
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(if (isConnected) Color(0xFF4CAF50) else Color.Red)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = if (isConnected) "Conectado" else "Sin conexión",
-                    fontSize = 10.sp,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
+
+                // INDICADOR DE CONEXIÓN (CÁPSULA CON BORDE CIAN Y PUNTO VERDE)
+                Surface(
+                    color = Color.Black.copy(alpha = 0.25f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF00E5FF).copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        val isConnected = status == com.calendarioazulpixel.util.ConnectivityStatus.Available
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(if (isConnected) Color(0xFF00E676) else Color.Red)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isConnected) "Conectado" else "Sin conexión",
+                            fontSize = 11.sp,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
     }
@@ -778,6 +832,8 @@ fun HeaderSection(avatarTipo: String, avatarPath: String, onProfileClick: () -> 
 
 @Composable
 fun CompaniaIndicador(compania: Compania, tipoTurno: TipoTurno) {
+    val appColorsComp = com.calendarioazulpixel.ui.theme.LocalAppColors.current
+
     val color = when (compania) {
         Compania.AMARILLA -> Color(0xFFFFD54F)
         Compania.ROJA -> Color(0xFFEF5350)
@@ -793,11 +849,11 @@ fun CompaniaIndicador(compania: Compania, tipoTurno: TipoTurno) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("COMPAÑÍA CONFIGURADA:", fontSize = 12.sp, color = BluePrimary, fontWeight = FontWeight.SemiBold)
+            Text("COMPAÑÍA CONFIGURADA:", fontSize = 12.sp, color = appColorsComp.textPrimary, fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.width(8.dp))
             Box(modifier = Modifier.size(14.dp).clip(CircleShape).background(color))
             Spacer(modifier = Modifier.width(4.dp))
-            Text(nombre, fontSize = 14.sp, color = BluePrimary, fontWeight = FontWeight.Bold)
+            Text(nombre, fontSize = 14.sp, color = appColorsComp.textPrimary, fontWeight = FontWeight.Bold)
         }
         TipoTurnoIndicador(tipoTurno = tipoTurno)
     }
@@ -829,6 +885,7 @@ fun AccesosRapidosSection(
     onNavigate: (String) -> Unit, 
     onShowMore: () -> Unit
 ) {
+    val appColors = com.calendarioazulpixel.ui.theme.LocalAppColors.current
     val safeAccesos = accesosConfigurados.take(5)
     
     val itemsMostrar = mutableListOf<AppFeature>().apply {
@@ -857,6 +914,7 @@ fun AccesosRapidosSection(
                                 .clickable { onShowMore() },
                             shape = RoundedCornerShape(16.dp),
                             color = Color.Transparent,
+                            border = androidx.compose.foundation.BorderStroke(1.2.dp, appColors.borderAccent),
                             shadowElevation = 2.dp
                         ) {
                             Box(
@@ -864,7 +922,7 @@ fun AccesosRapidosSection(
                                     .fillMaxSize()
                                     .background(
                                         Brush.horizontalGradient(
-                                            colors = listOf(BluePrimary, BlueSecondary)
+                                            colors = listOf(appColors.btnMasBg, appColors.secondary)
                                         )
                                     )
                                     .padding(horizontal = 12.dp),
@@ -903,7 +961,7 @@ fun AccesosRapidosSection(
                                     .fillMaxSize()
                                     .clickable { onNavigate(feature.route) },
                                 shape = RoundedCornerShape(15.dp),
-                                colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                                colors = CardDefaults.cardColors(containerColor = appColors.btnEmergenciaBg),
                                 border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFEF5350)),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                             ) {
@@ -928,7 +986,7 @@ fun AccesosRapidosSection(
                                             text = "Contactos de Emergencia",
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = BluePrimary,
+                                            color = appColors.textPrimary,
                                             maxLines = 2,
                                             lineHeight = 13.sp,
                                             modifier = Modifier.weight(1f, fill = false)
@@ -952,13 +1010,22 @@ fun AccesosRapidosSection(
                             }
                         }
                     } else {
+                        val buttonBg = when (feature.id) {
+                            "compensatorios" -> appColors.btnCompensatoriosBg
+                            "alarmas" -> appColors.btnAlarmaBg
+                            "contactos" -> appColors.btnContactosBg
+                            "permutas" -> appColors.btnPermutasBg
+                            else -> appColors.surface
+                        }
+
                         Card(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(56.dp)
                                 .clickable { onNavigate(feature.route) },
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                            colors = CardDefaults.cardColors(containerColor = buttonBg),
+                            border = androidx.compose.foundation.BorderStroke(1.2.dp, appColors.borderAccent),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
                             Row(
@@ -970,7 +1037,7 @@ fun AccesosRapidosSection(
                                 Icon(
                                     imageVector = feature.icon,
                                     contentDescription = null,
-                                    tint = BluePrimary,
+                                    tint = appColors.primary,
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -978,7 +1045,7 @@ fun AccesosRapidosSection(
                                     text = feature.title,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = BluePrimary,
+                                    color = appColors.textPrimary,
                                     maxLines = 2,
                                     lineHeight = 14.sp,
                                     modifier = Modifier.weight(1f)

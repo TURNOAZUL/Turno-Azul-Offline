@@ -100,6 +100,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     object CentroAtencion : Screen("centro_atencion", "Centro de atención")
     object ContactarSoporte : Screen("contactar_soporte", "Contactar soporte")
     object BuzonSugerencias : Screen("buzon_sugerencias", "Buzón de sugerencias")
+    object TemasPersonalizacion : Screen("temas_personalizacion", "Temas y personalización")
 
     // Pantallas del Módulo ACTIVAR RESPALDO
     object ConfiguracionSos : Screen("configuracion_sos", "ACTIVAR RESPALDO")
@@ -131,13 +132,15 @@ fun AppNavigation(initialRoute: String? = null) {
 
     val bottomNavRoutes = remember { itemsNav.map { it.route } }
 
+    val appColors = com.calendarioazulpixel.ui.theme.LocalAppColors.current
+
     Scaffold(
         bottomBar = {
             val navBackStackEntry by navController.currentBackStackEntryAsState()
             val currentRoute = navBackStackEntry?.destination?.route
             if (currentRoute in bottomNavRoutes) {
                 NavigationBar(
-                    containerColor = androidx.compose.ui.graphics.Color.White
+                    containerColor = appColors.surface
                 ) {
                     val currentDestination = navBackStackEntry?.destination
 
@@ -147,11 +150,11 @@ fun AppNavigation(initialRoute: String? = null) {
                             label = { Text(screen.title) },
                             selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true,
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = BluePrimary,
-                                selectedTextColor = BluePrimary,
-                                indicatorColor = BlueSecondary.copy(alpha = 0.2f),
-                                unselectedIconColor = androidx.compose.ui.graphics.Color.Gray,
-                                unselectedTextColor = androidx.compose.ui.graphics.Color.Gray
+                                selectedIconColor = appColors.primary,
+                                selectedTextColor = appColors.primary,
+                                indicatorColor = appColors.secondary.copy(alpha = 0.25f),
+                                unselectedIconColor = appColors.textSecondary,
+                                unselectedTextColor = appColors.textSecondary
                             ),
                             onClick = {
                                 navController.navigate(screen.route) {
@@ -413,6 +416,12 @@ fun AppNavigation(initialRoute: String? = null) {
                 )
             }
 
+            composable(Screen.TemasPersonalizacion.route) {
+                com.calendarioazulpixel.ui.screens.profile.TemasPersonalizacionScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
             // Sub-pantallas del Módulo Mi Perfil
             composable(Screen.MiCuenta.route) {
                 MiCuentaScreen(
@@ -429,7 +438,8 @@ fun AppNavigation(initialRoute: String? = null) {
                 MisPreferenciasScreen(
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToTemas = { navController.navigate(Screen.Temas.route) },
-                    onNavigateToPersonalizarAccesos = { navController.navigate(Screen.PersonalizarAccesos.route) }
+                    onNavigateToPersonalizarAccesos = { navController.navigate(Screen.PersonalizarAccesos.route) },
+                    onNavigateToTemasPersonalizacion = { navController.navigate(Screen.TemasPersonalizacion.route) }
                 )
             }
 

@@ -56,6 +56,10 @@ class PreferencesRepository(private val context: Context) {
 
         // Clave para tema de la aplicación
         val THEME_MODE_KEY = stringPreferencesKey("theme_mode_config")
+        val THEME_TYPE_KEY = stringPreferencesKey("theme_type_config")
+        val PREDESIGNED_THEME_ID_KEY = stringPreferencesKey("predesigned_theme_id")
+        val CUSTOM_THEME_COLORS_JSON_KEY = stringPreferencesKey("custom_theme_colors_json")
+        val USER_SAVED_THEMES_JSON_KEY = stringPreferencesKey("user_saved_themes_json")
 
         // Claves para el Perfil
         val PERFIL_NOMBRE_KEY = stringPreferencesKey("perfil_nombre")
@@ -182,12 +186,42 @@ class PreferencesRepository(private val context: Context) {
 
     // Leer la configuración del tema de la app
     val themeMode: Flow<String> = context.dataStore.data.map { it[THEME_MODE_KEY] ?: "LIGHT" }
+    val themeType: Flow<String> = context.dataStore.data.map { it[THEME_TYPE_KEY] ?: "PREDESIGNED" }
+    val predesignedThemeId: Flow<String> = context.dataStore.data.map { it[PREDESIGNED_THEME_ID_KEY] ?: "DEFAULT" }
+    val customThemeColorsJson: Flow<String> = context.dataStore.data.map { it[CUSTOM_THEME_COLORS_JSON_KEY] ?: "" }
+    val userSavedThemesJson: Flow<String> = context.dataStore.data.map { it[USER_SAVED_THEMES_JSON_KEY] ?: "[]" }
 
     // Guardar el tema de la app
     suspend fun saveThemeMode(mode: String) {
         withContext(NonCancellable) {
             context.dataStore.edit { prefs ->
                 prefs[THEME_MODE_KEY] = mode
+            }
+        }
+    }
+
+    suspend fun savePredesignedTheme(themeId: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[THEME_TYPE_KEY] = "PREDESIGNED"
+                prefs[PREDESIGNED_THEME_ID_KEY] = themeId
+            }
+        }
+    }
+
+    suspend fun saveCustomThemeColors(colorsJson: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[THEME_TYPE_KEY] = "CUSTOM"
+                prefs[CUSTOM_THEME_COLORS_JSON_KEY] = colorsJson
+            }
+        }
+    }
+
+    suspend fun saveUserSavedThemes(themesJson: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                prefs[USER_SAVED_THEMES_JSON_KEY] = themesJson
             }
         }
     }

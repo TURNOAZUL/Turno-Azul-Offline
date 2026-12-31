@@ -17,6 +17,13 @@ import androidx.core.view.WindowCompat
 
 import androidx.compose.ui.graphics.Color
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import com.calendarioazulpixel.data.local.PreferencesRepository
+import com.calendarioazulpixel.domain.model.AppThemeColors
+import com.calendarioazulpixel.domain.model.PredefinedThemesCatalog
+
 private val LightColorScheme = lightColorScheme(
     primary = BluePrimary,
     secondary = BlueSecondary,
@@ -40,31 +47,50 @@ private val DarkColorScheme = darkColorScheme(
 @Composable
 fun CalendarioAzulTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Desactivamos el dynamicColor por ahora para que predomine nuestra identidad visual azul
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    val context = LocalContext.current
+    val repository = remember { PreferencesRepository(context) }
+    
+    val themeType by repository.themeType.collectAsState(initial = "PREDESIGNED")
+    val predesignedId by repository.predesignedThemeId.collectAsState(initial = "DEFAULT")
+    val customJson by repository.customThemeColorsJson.collectAsState(initial = "")
+
+    val activeAppColors = remember(themeType, predesignedId, customJson) {
+        when (themeType) {
+            "PREDESIGNED" -> PredefinedThemesCatalog.getById(predesignedId).colors
+            "CUSTOM" -> AppThemeColors.fromJson(customJson)
+            else -> PredefinedThemesCatalog.defaultTheme.colors
         }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
     }
+
+    val colorScheme = lightColorScheme(
+        primary = activeAppColors.primary,
+        secondary = activeAppColors.secondary,
+        tertiary = activeAppColors.light,
+        background = activeAppColors.background,
+        surface = activeAppColors.surface,
+        onPrimary = Color.White,
+        onSecondary = Color.White,
+        onBackground = activeAppColors.textPrimary,
+        onSurface = activeAppColors.textPrimary
+    )
     
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = colorScheme.primary.toArgb()
+            window.statusBarColor = activeAppColors.primary.toArgb()
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    androidx.compose.runtime.CompositionLocalProvider(LocalAppColors provides activeAppColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content
+        )
+    }
 }
