@@ -60,6 +60,7 @@ class PreferencesRepository(private val context: Context) {
         val PREDESIGNED_THEME_ID_KEY = stringPreferencesKey("predesigned_theme_id")
         val CUSTOM_THEME_COLORS_JSON_KEY = stringPreferencesKey("custom_theme_colors_json")
         val USER_SAVED_THEMES_JSON_KEY = stringPreferencesKey("user_saved_themes_json")
+        val PREDESIGNED_OVERRIDES_JSON_KEY = stringPreferencesKey("predesigned_overrides_json")
 
         // Claves para el Perfil
         val PERFIL_NOMBRE_KEY = stringPreferencesKey("perfil_nombre")
@@ -191,6 +192,8 @@ class PreferencesRepository(private val context: Context) {
     val customThemeColorsJson: Flow<String> = context.dataStore.data.map { it[CUSTOM_THEME_COLORS_JSON_KEY] ?: "" }
     val userSavedThemesJson: Flow<String> = context.dataStore.data.map { it[USER_SAVED_THEMES_JSON_KEY] ?: "[]" }
 
+    val predesignedOverridesJson: Flow<String> = context.dataStore.data.map { it[PREDESIGNED_OVERRIDES_JSON_KEY] ?: "{}" }
+
     // Guardar el tema de la app
     suspend fun saveThemeMode(mode: String) {
         withContext(NonCancellable) {
@@ -205,6 +208,28 @@ class PreferencesRepository(private val context: Context) {
             context.dataStore.edit { prefs ->
                 prefs[THEME_TYPE_KEY] = "PREDESIGNED"
                 prefs[PREDESIGNED_THEME_ID_KEY] = themeId
+            }
+        }
+    }
+
+    suspend fun savePredesignedThemeOverride(themeId: String, colorsJson: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                val currentJsonStr = prefs[PREDESIGNED_OVERRIDES_JSON_KEY] ?: "{}"
+                val jsonObj = try { org.json.JSONObject(currentJsonStr) } catch (e: Exception) { org.json.JSONObject() }
+                jsonObj.put(themeId, colorsJson)
+                prefs[PREDESIGNED_OVERRIDES_JSON_KEY] = jsonObj.toString()
+            }
+        }
+    }
+
+    suspend fun resetPredesignedThemeOverride(themeId: String) {
+        withContext(NonCancellable) {
+            context.dataStore.edit { prefs ->
+                val currentJsonStr = prefs[PREDESIGNED_OVERRIDES_JSON_KEY] ?: "{}"
+                val jsonObj = try { org.json.JSONObject(currentJsonStr) } catch (e: Exception) { org.json.JSONObject() }
+                jsonObj.remove(themeId)
+                prefs[PREDESIGNED_OVERRIDES_JSON_KEY] = jsonObj.toString()
             }
         }
     }

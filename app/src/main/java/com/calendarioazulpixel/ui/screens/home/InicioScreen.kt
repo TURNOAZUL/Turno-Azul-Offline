@@ -279,7 +279,7 @@ fun InicioScreen(onNavigate: (String) -> Unit = {}) {
 }
 
 // -----------------------------------------------------------------------------------------
-// COMPONENTE TARJETA PRINCIPAL: TURNO DE HOY (LIMPIA, AMPLIA Y CON FOTO AMPLIADA DE 64DP)
+// COMPONENTE TARJETA PRINCIPAL: TURNO DE HOY (CON ENCABEZADO TRIPLE: SECCIÓN | FECHA | HORA 24H)
 // -----------------------------------------------------------------------------------------
 @Composable
 private fun TurnoHoyCard(
@@ -290,19 +290,20 @@ private fun TurnoHoyCard(
     avatarPath: String = "",
     onProfileClick: () -> Unit = {}
 ) {
+    val appColors = com.calendarioazulpixel.ui.theme.LocalAppColors.current
+
     val isLibre = todayUiData.isLibre
     val isNoche = todayUiData.title.contains("NOCHE")
 
-    val cardBg = if (isLibre) FreeShiftBg else if (isNoche) NightShiftBg1 else DayShiftBg
-    val cardBorder = if (isLibre) Color(0xFFA5D6A7) else if (isNoche) Color(0xFF90CAF9) else Color(0xFFFFE082)
-    val textColor = if (isLibre) FreeShiftText else if (isNoche) Color.White else DayShiftText
+    val cardBorder = if (isLibre) appColors.freeShiftBg else if (isNoche) appColors.nightShiftBg2 else appColors.borderAccent
+    val textColor = if (isLibre) appColors.freeShiftText else if (isNoche) appColors.nightShiftText else appColors.dayShiftText
 
     val cardBrush = if (isNoche) {
-        Brush.horizontalGradient(listOf(Color(0xFF0D47A1), Color(0xFF1976D2), Color(0xFF42A5F5)))
+        Brush.horizontalGradient(listOf(appColors.nightShiftBg1, appColors.nightShiftBg2, appColors.nightShiftBg3))
     } else if (isLibre) {
-        Brush.horizontalGradient(listOf(FreeShiftBg, FreeShiftBg))
+        Brush.horizontalGradient(listOf(appColors.freeShiftBg, appColors.freeShiftBg))
     } else {
-        Brush.horizontalGradient(listOf(DayShiftBg, DayShiftBg))
+        Brush.horizontalGradient(listOf(appColors.dayShiftBg, appColors.dayShiftBg))
     }
 
     val displayTitle = if (isLibre) {
@@ -311,29 +312,81 @@ private fun TurnoHoyCard(
         "${todayUiData.subturnoPrefix}${todayUiData.title}"
     } else todayUiData.title
 
+    // HORA LOCAL DEL DISPOSITIVO EN TIEMPO REAL (RECALCULA CADA 10 SEGUNDOS OFFLINE)
+    var currentClockTime by remember { mutableStateOf(getFormattedCurrentTime24h()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            currentClockTime = getFormattedCurrentTime24h()
+            kotlinx.coroutines.delay(10000L)
+        }
+    }
+
     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-        // Pestaña de Encabezado Superior
+        // Pestaña de Encabezado Superior con 3 Secciones (SECCIÓN | FECHA | HORA 24H)
         Row(
-            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
+                .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
                 .background(cardBrush)
                 .border(1.dp, cardBorder, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = Icons.Default.CalendarToday,
-                contentDescription = null,
-                tint = textColor,
-                modifier = Modifier.size(15.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "TURNO DE HOY — ${todayUiData.entradaFecha}",
-                fontWeight = FontWeight.ExtraBold,
-                color = textColor,
-                fontSize = 13.sp
-            )
+            // IZQUIERDA: ICONO + TURNO DE HOY
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.CalendarToday,
+                    contentDescription = null,
+                    tint = textColor,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "TURNO DE HOY",
+                    fontWeight = FontWeight.ExtraBold,
+                    color = textColor,
+                    fontSize = 12.sp
+                )
+            }
+
+            Text("|", color = textColor.copy(alpha = 0.5f), fontSize = 12.sp)
+
+            // CENTRO: ICONO + FECHA ABREVIADA
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.DateRange,
+                    contentDescription = null,
+                    tint = textColor,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = todayUiData.entradaFecha,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor,
+                    fontSize = 12.sp
+                )
+            }
+
+            Text("|", color = textColor.copy(alpha = 0.5f), fontSize = 12.sp)
+
+            // DERECHA: ICONO RELOJ + HORA EN TIEMPO REAL 24H
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.AccessTime,
+                    contentDescription = null,
+                    tint = textColor,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = currentClockTime,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = textColor,
+                    fontSize = 13.sp
+                )
+            }
         }
 
         // Cuerpo de Tarjeta Principal
@@ -1010,21 +1063,13 @@ fun AccesosRapidosSection(
                             }
                         }
                     } else {
-                        val buttonBg = when (feature.id) {
-                            "compensatorios" -> appColors.btnCompensatoriosBg
-                            "alarmas" -> appColors.btnAlarmaBg
-                            "contactos" -> appColors.btnContactosBg
-                            "permutas" -> appColors.btnPermutasBg
-                            else -> appColors.surface
-                        }
-
                         Card(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(56.dp)
                                 .clickable { onNavigate(feature.route) },
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = buttonBg),
+                            colors = CardDefaults.cardColors(containerColor = appColors.btnCompensatoriosBg),
                             border = androidx.compose.foundation.BorderStroke(1.2.dp, appColors.borderAccent),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
@@ -1308,4 +1353,9 @@ fun ContactoEmergenciaSosControl(
             }
         }
     }
+}
+
+private fun getFormattedCurrentTime24h(): String {
+    val sdf = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+    return sdf.format(java.util.Date())
 }

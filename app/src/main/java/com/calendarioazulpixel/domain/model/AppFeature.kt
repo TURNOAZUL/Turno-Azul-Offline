@@ -33,6 +33,7 @@ object FeatureCatalog {
         AppFeature("clima", "Clima", Icons.Default.Cloud, Screen.Clima.route),
         AppFeature("ayuda", "Ayuda", Icons.Default.HelpOutline, Screen.Ayuda.route),
         AppFeature("permutas", "Permutas", Icons.Default.SyncAlt, Screen.Permutas.route),
+        AppFeature("temas_personalizacion", "Temas y personalización", Icons.Default.Palette, Screen.TemasPersonalizacion.route),
         AppFeature("cuadrante_zona", "CAI en mi Zona", Icons.Default.Place, Screen.CuadranteZona.route),
         AppFeature("configuracion", "Configuración", Icons.Default.Settings, Screen.Configuracion.route)
     )

@@ -140,7 +140,7 @@ fun AppNavigation(initialRoute: String? = null) {
             val currentRoute = navBackStackEntry?.destination?.route
             if (currentRoute in bottomNavRoutes) {
                 NavigationBar(
-                    containerColor = appColors.surface
+                    containerColor = androidx.compose.ui.graphics.Color.White
                 ) {
                     val currentDestination = navBackStackEntry?.destination
 
@@ -150,11 +150,11 @@ fun AppNavigation(initialRoute: String? = null) {
                             label = { Text(screen.title) },
                             selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true,
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = appColors.primary,
-                                selectedTextColor = appColors.primary,
-                                indicatorColor = appColors.secondary.copy(alpha = 0.25f),
-                                unselectedIconColor = appColors.textSecondary,
-                                unselectedTextColor = appColors.textSecondary
+                                selectedIconColor = BluePrimary,
+                                selectedTextColor = BluePrimary,
+                                indicatorColor = BlueSecondary.copy(alpha = 0.2f),
+                                unselectedIconColor = androidx.compose.ui.graphics.Color.Gray,
+                                unselectedTextColor = androidx.compose.ui.graphics.Color.Gray
                             ),
                             onClick = {
                                 navController.navigate(screen.route) {

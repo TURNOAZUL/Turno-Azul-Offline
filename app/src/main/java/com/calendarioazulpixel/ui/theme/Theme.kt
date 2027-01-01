@@ -56,41 +56,52 @@ fun CalendarioAzulTheme(
     val themeType by repository.themeType.collectAsState(initial = "PREDESIGNED")
     val predesignedId by repository.predesignedThemeId.collectAsState(initial = "DEFAULT")
     val customJson by repository.customThemeColorsJson.collectAsState(initial = "")
+    val overridesJson by repository.predesignedOverridesJson.collectAsState(initial = "{}")
 
-    val activeAppColors = remember(themeType, predesignedId, customJson) {
+    val activeAppColors = remember(themeType, predesignedId, customJson, overridesJson) {
         when (themeType) {
-            "PREDESIGNED" -> PredefinedThemesCatalog.getById(predesignedId).colors
+            "PREDESIGNED" -> {
+                val base = PredefinedThemesCatalog.getById(predesignedId).colors
+                val overrideStr = try {
+                    val jsonObj = org.json.JSONObject(overridesJson)
+                    jsonObj.optString(predesignedId, "")
+                } catch (e: Exception) { "" }
+                if (overrideStr.isNotBlank()) AppThemeColors.fromJson(overrideStr) else base
+            }
             "CUSTOM" -> AppThemeColors.fromJson(customJson)
             else -> PredefinedThemesCatalog.defaultTheme.colors
         }
     }
 
-    val colorScheme = lightColorScheme(
-        primary = activeAppColors.primary,
-        secondary = activeAppColors.secondary,
-        tertiary = activeAppColors.light,
-        background = activeAppColors.background,
-        surface = activeAppColors.surface,
-        onPrimary = Color.White,
-        onSecondary = Color.White,
-        onBackground = activeAppColors.textPrimary,
-        onSurface = activeAppColors.textPrimary
-    )
-    
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = activeAppColors.primary.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+            val statusBarColor = activeAppColors.primary
+            val navBarColor = activeAppColors.navBarBg
+
+            window.statusBarColor = statusBarColor.toArgb()
+            window.navigationBarColor = navBarColor.toArgb()
+            
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            insetsController.isAppearanceLightStatusBars = statusBarColor.luminance() > 0.45f
+            insetsController.isAppearanceLightNavigationBars = navBarColor.luminance() > 0.45f
         }
     }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalAppColors provides activeAppColors) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = LightColorScheme,
             typography = Typography,
             content = content
         )
     }
+}
+
+private fun Color.luminance(): Float {
+    val argb = toArgb()
+    val r = (argb shr 16 and 0xFF) / 255f
+    val g = (argb shr 8 and 0xFF) / 255f
+    val b = (argb and 0xFF) / 255f
+    return 0.2126f * r + 0.7152f * g + 0.0722f * b
 }
